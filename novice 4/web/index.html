@@ -837,7 +837,14 @@ html[data-theme="dark"] .hero-left-grade{
 </style>
 </head>
 <body>
-<div id="landing-page" style="position:fixed;inset:0;z-index:999;overflow-y:auto;background:var(--bg);">
+<!-- Retired. This overlay was the old product's landing page and was
+     visible by default, hidden only by its own CTAs or by popstate —
+     so a deep link such as /app/consent rendered it on top of the
+     running app. The landing page is now the React site at /, and this
+     bundle is only the CPR session, so the overlay never shows. Markup
+     kept rather than deleted: it still carries the theme toggle wiring
+     the scripts below reference. -->
+<div id="landing-page" style="display:none;position:fixed;inset:0;z-index:999;overflow-y:auto;background:var(--bg);">
 
 <!-- ══ Nav ══════════════════════════════════════════════ -->
 <nav class="nav">
@@ -1886,17 +1893,10 @@ window.addEventListener('flutter-first-frame', function () {
 // tappable Novice logo/wordmark inside home_screen.dart, which calls this
 // same showLanding() function via the existing dart:js bridge.
 function showLanding() {
-  const landing = document.getElementById('landing-page');
-  if (landing) {
-    landing.style.display = '';
-    void landing.offsetHeight;
-    landing.style.transition = 'opacity 0.3s ease, transform 0.35s cubic-bezier(.16,1,.3,1)';
-    landing.style.opacity = '1';
-    landing.style.transform = 'scale(1)';
-    landing.style.pointerEvents = '';
-  }
-  if (window.showHomeView) window.showHomeView();
-  history.pushState({}, '', '/');
+  // "Home" is no longer a screen in this bundle. Anything asking to go back
+  // to the front of the product is asking to leave Flutter for the signed-in
+  // site, which is a separate document.
+  window.location.href = '/hub';
 }
 window.showLanding = showLanding;
 </script>

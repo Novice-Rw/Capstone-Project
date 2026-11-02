@@ -202,7 +202,7 @@ function CourseCard({ course }: { course: ReleasedCourse }) {
       {blocked ? (
         <p className="course-card__blocked">{reason}</p>
       ) : (
-        <a className="button button--light" href={`${NOVICE_CONFIG.appUrl}?course=${course.id}`}>
+        <a className="button button--light" href={`${NOVICE_CONFIG.sessionUrl}?course=${course.id}`}>
           Start session
         </a>
       )}

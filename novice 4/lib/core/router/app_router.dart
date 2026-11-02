@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../navigation/return_to_product.dart';
 import '../../features/splash/splash_screen.dart';
-import '../../features/home/home_screen.dart';
 import '../../features/training/training_screen.dart';
 import '../../features/results/results_screen.dart';
 import '../../features/history/history_screen.dart';
@@ -49,7 +49,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: AppRoutes.splash,     builder: (_, __) => const SplashScreen()),
       // Procedures hub — the first screen after splash
       GoRoute(path: AppRoutes.procedures, builder: (_, __) => const DemoScreen(isHub: true)),
-      GoRoute(path: AppRoutes.home,       builder: (_, __) => const HomeScreen()),
+      // Retired. The home screen belonged to the standalone research app;
+      // the product's front door is now /hub on the website. Kept as a route
+      // so bookmarks, the splash redirect and in-app "back" all land there
+      // rather than on a dead end.
+      GoRoute(path: AppRoutes.home,       builder: (_, __) => const LeaveToProductScreen()),
       GoRoute(path: AppRoutes.consent, builder: (_, __) => const ProductConsentScreen()),
       GoRoute(
         path: AppRoutes.training,

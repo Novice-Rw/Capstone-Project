@@ -56,17 +56,12 @@
   "redirects": [
     {
       "source": "/home",
-      "destination": "/app/home",
+      "destination": "/hub",
       "permanent": false
     },
     {
       "source": "/demo",
       "destination": "/app/demo",
-      "permanent": false
-    },
-    {
-      "source": "/participant",
-      "destination": "/app/participant",
       "permanent": false
     },
     {
@@ -87,11 +82,6 @@
     {
       "source": "/results/:path*",
       "destination": "/app/results/:path*",
-      "permanent": false
-    },
-    {
-      "source": "/research/:path*",
-      "destination": "/app/research/:path*",
       "permanent": false
     },
     {
