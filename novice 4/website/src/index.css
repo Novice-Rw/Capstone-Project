@@ -1651,3 +1651,15 @@ footer {
 .spark { display: flex; align-items: flex-end; gap: 3px; height: 72px;
   margin-top: 10px; padding: 6px; border: 1px solid var(--line); background: var(--white); }
 .spark__bar { flex: 1; min-width: 3px; background: var(--green); }
+
+/* The organisation chip reads as context, not as the product's name. It was
+   a bare word next to the logo, which made "NOVICE ESHS" look like a title. */
+.org-chip { display: inline-flex; align-items: center; gap: 8px; }
+.org-chip > span:first-child {
+  font-size: 8px; font-weight: 700; letter-spacing: 0.13em;
+  text-transform: uppercase; color: rgba(255,255,255,0.42); }
+.org-chip--all .org-name { background: transparent; border-color: rgba(255,255,255,0.28); }
+
+@media (max-width: 640px) {
+  .org-chip > span:first-child { display: none; }
+}

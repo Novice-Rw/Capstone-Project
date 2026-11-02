@@ -17,6 +17,13 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 export default function AppShell({ children }: { children: ReactNode }) {
   const { user, workspaces, activeOrg, setActiveOrgId, isPlatformAdmin, signOut } = useAuth()
   const role = activeOrg?.role
+  const { pathname } = useLocation()
+
+  // /admin is cross-tenant: it lists every organisation. Showing one
+  // organisation's name in the bar there says the console is scoped to it,
+  // which is the opposite of what it does. The chip belongs only on the
+  // screens that really are about one organisation.
+  const orgScoped = pathname.startsWith("/hub") || pathname.startsWith("/team")
 
   return (
     <div className="app-shell">
@@ -25,22 +32,33 @@ export default function AppShell({ children }: { children: ReactNode }) {
           NOVICE
         </Link>
 
-        {workspaces.length > 1 && (
-          <select
-            className="org-switch"
-            value={activeOrg?.organisation.id ?? ""}
-            onChange={(e) => setActiveOrgId(e.target.value)}
-            aria-label="Organisation"
-          >
-            {workspaces.map((w) => (
-              <option key={w.organisation.id} value={w.organisation.id}>
-                {w.organisation.name}
-              </option>
-            ))}
-          </select>
+        {orgScoped && workspaces.length > 1 && (
+          <label className="org-chip">
+            <span>Organisation</span>
+            <select
+              className="org-switch"
+              value={activeOrg?.organisation.id ?? ""}
+              onChange={(e) => setActiveOrgId(e.target.value)}
+            >
+              {workspaces.map((w) => (
+                <option key={w.organisation.id} value={w.organisation.id}>
+                  {w.organisation.name}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
-        {workspaces.length === 1 && (
-          <span className="org-name">{workspaces[0].organisation.name}</span>
+        {orgScoped && workspaces.length === 1 && (
+          <span className="org-chip">
+            <span>Organisation</span>
+            <span className="org-name">{workspaces[0].organisation.name}</span>
+          </span>
+        )}
+        {!orgScoped && isPlatformAdmin && (
+          <span className="org-chip org-chip--all">
+            <span>Scope</span>
+            <span className="org-name">All organisations</span>
+          </span>
         )}
 
         <nav className="app-nav">
