@@ -5,6 +5,7 @@ import { useAuth } from "../lib/auth"
 import AppShell from "./AppShell"
 import CourseAdmin from "./CourseAdmin"
 import AdminPeople from "./AdminPeople"
+import AdminInvoices from "./AdminInvoices"
 
 type Overview = {
   organisations: number
@@ -94,6 +95,8 @@ export default function AdminConsole() {
       {error && <p className="auth-error">{error}</p>}
 
       <CourseAdmin />
+
+      <AdminInvoices />
 
       <AdminPeople />
 

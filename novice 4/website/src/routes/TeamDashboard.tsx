@@ -4,6 +4,7 @@ import { useAuth } from "../lib/auth"
 import AppShell from "./AppShell"
 import OrgCourses from "./OrgCourses"
 import OrgInsights from "./OrgInsights"
+import Billing from "./Billing"
 
 type Member = {
   user_id: string
@@ -138,6 +139,8 @@ export default function TeamDashboard() {
       </div>
 
       <OrgCourses org={org} canManage={canManage} onChange={load} />
+
+      {isOwner && <Billing org={org} />}
 
       <OrgInsights orgId={org.id} orgName={org.name} />
 
