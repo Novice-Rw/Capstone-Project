@@ -342,7 +342,7 @@ class _DemoScreenState extends State<DemoScreen>
                   // ── Live AI / Animated mode banner ────
                   if (_mod.isLiveAI)
                     GestureDetector(
-                      onTap: () => context.push(AppRoutes.participantGate),
+                      onTap: () => context.push(AppRoutes.consent),
                       child: Container(
                         margin: const EdgeInsets.only(bottom: 12),
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -695,7 +695,7 @@ class _DemoScreenState extends State<DemoScreen>
                   if (_mod.isLiveAI) ...[
                     const SizedBox(height: 12),
                     ElevatedButton.icon(
-                      onPressed: () => context.push(AppRoutes.participantGate),
+                      onPressed: () => context.push(AppRoutes.consent),
                       icon: const Icon(Icons.smart_toy_rounded, size: 18),
                       label: const Text('Start Live AI CPR Training'),
                       style: ElevatedButton.styleFrom(

@@ -12,10 +12,7 @@ import '../../features/results/results_screen.dart';
 import '../../features/history/history_screen.dart';
 import '../../features/demo/demo_screen.dart';
 import '../../features/settings/settings_screen.dart';
-import '../../features/research/consent_screen.dart';
-import '../../features/research/participant_gate_screen.dart';
-import '../../features/research/survey_screen.dart';
-import '../../features/research/researcher_dashboard.dart';
+import '../../features/consent/product_consent_screen.dart';
 import '../../features/legal/privacy_policy_screen.dart';
 import '../theme/app_theme.dart';
 
@@ -31,16 +28,16 @@ class AppRoutes {
   // normal back button.
   static const procedures      = '/procedures';
   static const home            = '/home';
-  static const participantGate = '/participant';
-  static const training        = '/training/:participantId';
+  // Training no longer carries an id in the path. Sessions are filed under
+  // an anonymous device id (see DeviceIdentity), which the screen resolves
+  // for itself — a URL should not be the thing that decides whose session
+  // this is, and a guessable one in the path was never a good idea.
+  static const consent         = '/consent';
+  static const training        = '/training';
   static const results         = '/results/:sessionId';
   static const history         = '/history';
   static const demo            = '/demo';
   static const settings        = '/settings';
-  static const consent         = '/research/consent';
-  static const surveyPre       = '/research/survey/pre/:sessionId';
-  static const surveyPost      = '/research/survey/post/:sessionId';
-  static const researcher      = '/research/dashboard';
   static const privacyPolicy   = '/legal/privacy';
 }
 
@@ -53,20 +50,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // Procedures hub — the first screen after splash
       GoRoute(path: AppRoutes.procedures, builder: (_, __) => const DemoScreen(isHub: true)),
       GoRoute(path: AppRoutes.home,       builder: (_, __) => const HomeScreen()),
-      GoRoute(path: AppRoutes.participantGate, builder: (_, __) => const ParticipantGateScreen()),
+      GoRoute(path: AppRoutes.consent, builder: (_, __) => const ProductConsentScreen()),
       GoRoute(
         path: AppRoutes.training,
-        // Keyed by the full location (participantId + optional ?ts=...)
+        // Keyed by the full location (including the optional ?ts=...)
         // rather than left unkeyed. Without a key, Flutter's element
         // reconciliation sees "same widget type, same tree position" on a
-        // revisit to the same participantId and reuses the existing
-        // State — timers, buffers, session logs all carry over instead of
-        // resetting. The ?ts= cache-buster from "Practice Again" (see
+        // return to /training and reuses the existing State — timers,
+        // buffers and session logs all carry over instead of resetting.
+        // The ?ts= cache-buster from "Practice Again" (see
         // results_screen.dart) only forces a genuinely new mount if it's
         // reflected in the key here too.
         builder: (_, state) => TrainingScreen(
           key: ValueKey(state.uri.toString()),
-          participantId: state.pathParameters['participantId']!,
         ),
       ),
       GoRoute(
@@ -78,22 +74,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: AppRoutes.history,    builder: (_, __) => const HistoryScreen()),
       GoRoute(path: AppRoutes.demo,       builder: (_, __) => const DemoScreen()),
       GoRoute(path: AppRoutes.settings,   builder: (_, __) => const SettingsScreen()),
-      GoRoute(path: AppRoutes.consent,    builder: (_, __) => const ConsentScreen()),
-      GoRoute(
-        path: '/research/survey/pre/:sessionId',
-        builder: (_, state) => SurveyScreen(
-          sessionId: state.pathParameters['sessionId']!,
-          type: SurveyType.preSession,
-        ),
-      ),
-      GoRoute(
-        path: '/research/survey/post/:sessionId',
-        builder: (_, state) => SurveyScreen(
-          sessionId: state.pathParameters['sessionId']!,
-          type: SurveyType.postSession,
-        ),
-      ),
-      GoRoute(path: AppRoutes.researcher, builder: (_, __) => const ResearcherDashboard()),
       GoRoute(path: AppRoutes.privacyPolicy, builder: (_, __) => const PrivacyPolicyScreen()),
     ],
     errorBuilder: (context, state) => Scaffold(

@@ -9,12 +9,10 @@
 // no interface, so "override" here means re-registering a lightweight real
 // instance where possible, not a mock.
 //
-// ParticipantService (as of the http.Client constructor seam added below)
 // CAN now be faked: pass an `http.MockClient` — from `package:http/testing.dart`,
 // already shipped inside the `http` package, no extra dependency — via the
 // `client:` constructor parameter, then re-register it with GetIt before
 // pumping ConsentScreen/ParticipantGateScreen. See
-// overrideParticipantServiceForTesting() below and
 // enrollment_flow_test.dart for the happy-path test that uses it.
 // participant_gate_flow_test.dart and consent_flow_test.dart intentionally
 // still leave Env unconfigured and assert on the "not configured" UI path —
@@ -28,7 +26,6 @@ import 'package:http/testing.dart';
 import 'package:novice/core/di/injection.dart';
 import 'package:novice/models/landmark_frame.dart';
 import 'package:novice/models/session_model.dart';
-import 'package:novice/services/participant_service.dart';
 import 'package:novice/services/platform/inference_service_web.dart';
 import 'package:novice/services/platform/pose_service_interface.dart';
 import 'package:novice/services/platform/telemetry_service.dart';
@@ -53,49 +50,10 @@ void overrideTelemetryForTesting() {
   getIt.registerSingleton<TelemetryService>(NoopTelemetryService());
 }
 
-/// Replaces the ParticipantService singleton with one backed by a
-/// MockClient that simulates Supabase's REST response for a successful
-/// registration (201, returning a fake assigned participant_id).
-///
-/// [supabaseUrl]/[anonKey] are dummy non-empty values so
-/// `ParticipantService.isConfigured` is true — otherwise
-/// `registerParticipant()` throws before ever reaching the mock client,
-/// same as the real "not configured" path the other flow tests cover.
-void overrideParticipantServiceForTesting({
-  String assignedParticipantId = 'P999',
-}) {
-  final getIt = GetIt.instance;
-  final mockClient = MockClient((request) async {
-    if (request.method == 'POST') {
-      return http.Response(
-        jsonEncode([
-          {'participant_id': assignedParticipantId},
-        ]),
-        201,
-      );
-    }
-    // GET (listParticipants / participantExists) — empty result is enough
-    // for tests that only exercise the registration path.
-    return http.Response(jsonEncode([]), 200);
-  });
-
-  if (getIt.isRegistered<ParticipantService>()) {
-    getIt.unregister<ParticipantService>();
-  }
-  getIt.registerSingleton<ParticipantService>(
-    ParticipantService(
-      supabaseUrl: 'https://test.supabase.co',
-      anonKey: 'test-anon-key',
-      client: mockClient,
-    ),
-  );
-}
-
 // ── Training-flow fakes ──────────────────────────────────────────────────
 //
-// InferenceServiceWeb is a concrete class with no interface (same problem
-// ParticipantService had before its http.Client seam) — but unlike
-// ParticipantService, adding a constructor seam here would mean threading a
+// InferenceServiceWeb is a concrete class with no interface — and adding a
+// constructor seam here would mean threading a
 // fake through the hosted-TCN-API call chain, dart:js globals, and several
 // stateful rolling-window buffers. Faking the whole class via `implements`
 // + noSuchMethod (same pattern as NoopTelemetryService above) is far less

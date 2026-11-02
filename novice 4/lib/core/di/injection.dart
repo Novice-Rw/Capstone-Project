@@ -24,8 +24,6 @@ import 'package:get_it/get_it.dart';
 import 'package:logger/logger.dart';
 
 import '../../services/feedback_engine.dart';
-import '../../services/participant_service.dart';
-import '../../services/research_logger_web.dart';
 import '../../services/platform/inference_service_web.dart'
     show InferenceServiceWeb;
 import '../../services/platform/pose_service_interface.dart'
@@ -47,7 +45,6 @@ Future<void> configureDependencies() async {
   // ── Session storage ────────────────────────────────────────────────────────
   getIt.registerSingleton<StorageService>(StorageService());
   getIt.registerLazySingleton<TelemetryService>(() => TelemetryService());
-  getIt.registerLazySingleton<ParticipantService>(() => ParticipantService());
 
   // ── TTS ────────────────────────────────────────────────────────────────────
   const umugandaUrl =
@@ -70,17 +67,6 @@ Future<void> configureDependencies() async {
 
   // ── Feedback engine ────────────────────────────────────────────────────────
   getIt.registerSingleton<FeedbackEngine>(FeedbackEngine());
-
-  // ── Research logger ────────────────────────────────────────────────────────
-  // Read optional cloud webhook from compile-time env var:
-  //   flutter build web --dart-define=RESEARCH_WEBHOOK_URL=https://...
-  const webhookUrl =
-      String.fromEnvironment('RESEARCH_WEBHOOK_URL', defaultValue: '');
-  final webLogger = ResearchLoggerWeb(
-    cloudWebhookUrl: webhookUrl.isEmpty ? null : webhookUrl,
-  );
-  await webLogger.init();
-  getIt.registerSingleton<ResearchLoggerWeb>(webLogger);
 
   log.i(
     'DI ready | platform=web | '

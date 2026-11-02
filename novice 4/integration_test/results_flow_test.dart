@@ -38,8 +38,8 @@ import 'package:novice/core/di/injection.dart';
 import 'package:novice/core/theme/app_theme.dart';
 import 'package:novice/features/results/results_screen.dart';
 import 'package:novice/models/session_model.dart';
-import 'package:novice/services/participant_service.dart';
 import 'package:novice/services/platform/storage_service.dart';
+import 'package:novice/services/feedback_engine.dart';
 
 import 'test_helpers.dart';
 
@@ -99,7 +99,7 @@ void main() {
   }
 
   setUpAll(() async {
-    if (!GetIt.instance.isRegistered<ParticipantService>()) {
+    if (!GetIt.instance.isRegistered<FeedbackEngine>()) {
       await configureDependencies();
     }
   });

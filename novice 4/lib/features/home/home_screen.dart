@@ -171,7 +171,7 @@ class HomeScreen extends ConsumerWidget {
                 title: 'Start CPR Training',
                 subtitle: 'Live AI feedback on rate, depth & recoil — camera required',
                 accentColor: AppTheme.accent,
-                onTap: () => context.push(AppRoutes.participantGate),
+                onTap: () => context.push(AppRoutes.consent),
               ),
 
               const SizedBox(height: 8),
@@ -208,11 +208,11 @@ class HomeScreen extends ConsumerWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: _ActionCard(
-                      icon: Icons.science_rounded,
-                      iconColor: AppTheme.strokePurple,
-                      title: 'Research',
-                      subtitle: 'Researcher dashboard & data export',
-                      onTap: () => context.push(AppRoutes.researcher),
+                      icon: Icons.shield_outlined,
+                      iconColor: AppTheme.textSecondary,
+                      title: 'Privacy',
+                      subtitle: 'What Novice stores',
+                      onTap: () => context.push(AppRoutes.privacyPolicy),
                       compact: true,
                     ),
                   ),

@@ -97,32 +97,11 @@ class SettingsScreen extends ConsumerWidget {
 
           const SizedBox(height: 8),
 
-          // ── Research ──────────────────────────────────────────
-          const _SectionHeader('Pilot Study'),
-          _SettingTile(
-            title: 'Participant Enrolment',
-            subtitle: 'Enrol a new study participant + capture consent',
-            trailing: IconButton(
-              icon: const Icon(Icons.person_add_rounded, color: AppTheme.accent),
-              onPressed: () => context.push(AppRoutes.consent),
-            ),
-          ),
-          _SettingTile(
-            title: 'Researcher Dashboard',
-            subtitle: 'View Group A/B metrics and export study data',
-            trailing: IconButton(
-              icon: const Icon(Icons.analytics_rounded, color: AppTheme.accent),
-              onPressed: () => context.push(AppRoutes.researcher),
-            ),
-          ),
-
-          const SizedBox(height: 8),
-
-          // ── Research export ───────────────────────────────
-          const _SectionHeader('Research & Data'),
+          // ── Your data ─────────────────────────────────────────
+          const _SectionHeader('Your data'),
           _SettingTile(
             title: 'Export session data',
-            subtitle: 'JSON export for pilot study analysis',
+            subtitle: 'Download your own sessions as JSON',
             trailing: IconButton(
               icon: const Icon(Icons.upload_file_rounded,
                   color: AppTheme.accent),

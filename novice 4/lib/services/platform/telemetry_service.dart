@@ -18,7 +18,6 @@ import 'package:http/http.dart' as http;
 import 'package:logger/logger.dart';
 
 import '../../core/constants/env.dart';
-import '../../core/constants/env.dart';
 import '../../core/di/injection.dart';
 import '../../models/session_model.dart';
 
@@ -45,7 +44,7 @@ class TelemetryService {
       final payload = _buildPayload(session);
       final response = await http
           .post(
-            Uri.parse('$_supabaseUrl/rest/v1/sessions'),
+            Uri.parse('$_supabaseUrl/rest/v1/product_sessions'),
             headers: {
               'Content-Type': 'application/json',
               'apikey': _anonKey,
@@ -74,7 +73,7 @@ class TelemetryService {
     return {
       // ── Identity & timing ─────────────────────────────────────────────────
       'session_id':         session.id,
-      'participant_id':     session.participantId,
+      'device_id':          session.participantId,
       'started_at':         session.startedAt.toIso8601String(),
       'ended_at':           session.endedAt.toIso8601String(),
       'duration_seconds':   dur,
@@ -87,36 +86,6 @@ class TelemetryService {
       'cpr_fraction':       _round(session.cprFraction),
       'quality_score':      session.qualityScore,
 
-      // ── Research metrics: ACCURACY ────────────────────────────────────────
-      'rate_accuracy':      _round(session.rateAccuracy),
-      'depth_accuracy':     _round(session.depthAccuracy),
-      'recoil_accuracy':    _round(session.recoilAccuracy),
-
-      // ── Research metrics: PRECISION ───────────────────────────────────────
-      'rate_precision':     _round(session.ratePrecision),
-      'depth_precision':    _round(session.depthPrecision),
-      'recoil_precision':   _round(session.recoilPrecision),
-
-      // ── Research metrics: RECALL ──────────────────────────────────────────
-      'rate_recall':        _round(session.rateRecall),
-      'depth_recall':       _round(session.depthRecall),
-      'recoil_recall':      _round(session.recoilRecall),
-
-      // ── Research metrics: F1-SCORE ────────────────────────────────────────
-      'rate_f1':            _round(session.rateF1),
-      'depth_f1':           _round(session.depthF1),
-      'recoil_f1':          _round(session.recoilF1),
-
-      // ── Research metrics: ROC-AUC (mean model confidence as proxy) ────────
-      'rate_auc':           _round(session.rateAuc),
-      'depth_auc':          _round(session.depthAuc),
-      'recoil_auc':         _round(session.recoilAuc),
-
-      // ── Model availability (exclude false sessions from metric analysis) ──
-      'model_was_available': session.modelWasAvailable,
-
-      // ── Per-frame class distribution (optional technique detail) ──────────
-      'error_rates':         jsonEncode(session.errorRates),
     };
   }
 

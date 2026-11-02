@@ -46,10 +46,15 @@ echo "[vercel_build] Flutter version:"
 echo "[vercel_build] pub get..."
 "$FLUTTER" pub get
 
-echo "[vercel_build] Building release web..."
+# The training app no longer owns the site root. It is served from /app/ so
+# the new front end can sit at / — which also lets the two carry different
+# cross-origin headers (see vercel.json): the app needs COEP require-corp for
+# SharedArrayBuffer, and that same header would block the site's webfonts.
+echo "[vercel_build] Building release web under /app/ ..."
 "$FLUTTER" build web \
   --release \
-  --no-tree-shake-icons
+  --no-tree-shake-icons \
+  --base-href /app/
 
 echo "[vercel_build] Flutter build complete."
 
@@ -60,7 +65,6 @@ import os, re, pathlib, sys
 
 url = os.environ["SUPABASE_URL"]
 key = os.environ["SUPABASE_ANON_KEY"]
-pin = "2026"
 
 path = pathlib.Path("build/web/index.html")
 if not path.exists():
@@ -81,8 +85,7 @@ html = re.sub(
 snippet = (
     f'<script>window.__NOVICE_CONFIG__={{'
     f'supabaseUrl:"{url}",'
-    f'supabaseAnonKey:"{key}",'
-    f'researcherPin:"{pin}"'
+    f'supabaseAnonKey:"{key}"'
     f'}};</script>'
 )
 
@@ -103,4 +106,63 @@ else:
     sys.exit(1)
 PYEOF
 
-echo "[vercel_build] Done. Deployment output: build/web/"
+# ── Build the front end that now owns the site root ─────────────────────────
+# Vite reads VITE_-prefixed vars at build time. Both are public by design; the
+# anon key is only ever as safe as the row-level security behind it.
+echo "[vercel_build] Building website..."
+export VITE_SUPABASE_URL="$SUPABASE_URL"
+export VITE_SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+
+# Corepack picks up "packageManager" from website/package.json, so the build
+# image's bundled pnpm does not decide whether our lockfileVersion 9 file is
+# readable. If that fails for any reason we still want a site, so the install
+# degrades rather than failing the whole deployment:
+#   frozen pnpm  ->  unfrozen pnpm  ->  npm
+# Only the first guarantees the exact dependency set, so it is tried first and
+# the fallbacks are announced loudly in the log.
+corepack enable >/dev/null 2>&1 || true
+
+pushd website >/dev/null
+  installed=0
+  if command -v pnpm >/dev/null 2>&1; then
+    echo "[vercel_build] pnpm $(pnpm --version 2>/dev/null || echo '?')"
+    if pnpm install --frozen-lockfile; then
+      installed=1
+    else
+      echo "[vercel_build] ⚠ frozen install failed — retrying without the lockfile"
+      if pnpm install --no-frozen-lockfile; then
+        installed=1
+      fi
+    fi
+  fi
+  if [[ "$installed" -eq 0 ]]; then
+    echo "[vercel_build] ⚠ falling back to npm"
+    npm install --no-audit --no-fund
+  fi
+
+  if command -v pnpm >/dev/null 2>&1 && [[ -d node_modules/.pnpm ]]; then
+    pnpm build
+  else
+    npm run build
+  fi
+popd >/dev/null
+
+# ── Assemble one deployment out of the two builds ───────────────────────────
+#   build/combined/        website  -> served at /
+#   build/combined/app/    Flutter  -> served at /app/, keeps the CPR engine
+echo "[vercel_build] Assembling combined output..."
+rm -rf build/combined
+mkdir -p build/combined
+cp -R website/dist/. build/combined/
+mkdir -p build/combined/app
+cp -R build/web/.    build/combined/app/
+
+# Fail loudly rather than deploying half a site.
+test -f build/combined/index.html     || { echo "[vercel_build] ✗ website index.html missing"; exit 1; }
+test -f build/combined/app/index.html || { echo "[vercel_build] ✗ app index.html missing";     exit 1; }
+grep -q 'base href="/app/"' build/combined/app/index.html \
+  || { echo "[vercel_build] ✗ app base href was not rewritten to /app/"; exit 1; }
+
+echo "[vercel_build] Done. Deployment output: build/combined/"
+echo "[vercel_build]   /      -> website"
+echo "[vercel_build]   /app/  -> CPR training app"

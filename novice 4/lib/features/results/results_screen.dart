@@ -229,7 +229,7 @@ class _ResultsContentState extends State<_ResultsContent> {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  // A plain go() to the same '/training/:participantId'
+                  // A plain go() to the same '/training'
                   // location doesn't count as a navigation change to
                   // GoRouter/Flutter — same path, same widget position in
                   // the tree — so TrainingScreen's State (and everything
@@ -239,7 +239,7 @@ class _ResultsContentState extends State<_ResultsContent> {
                   // makes each tap a genuinely new location, forcing a
                   // real unmount/remount so a new session starts clean.
                   onPressed: () => context.go(
-                    '/training/${widget.session.participantId}'
+                    '/training'
                     '?ts=${DateTime.now().millisecondsSinceEpoch}',
                   ),
                   child: const Text('Practice Again'),

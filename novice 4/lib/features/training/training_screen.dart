@@ -11,6 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../services/device_identity.dart';
+
 // Web-only build: google_mlkit_pose_detection is mobile-only and no longer
 // a dependency. mlkit_stub.dart supplies the InputImageRotation type used
 // below. If mobile work resumes, swap this back to the conditional import:
@@ -36,7 +38,7 @@ import '../../widgets/pose_overlay.dart';
 import '../../core/utils/permission_stub.dart';
 
 class TrainingScreen extends ConsumerStatefulWidget {
-  const TrainingScreen({super.key, required this.participantId});
+  const TrainingScreen({super.key});
 
   /// The participant this session will be logged under. Required — there is
   /// no anonymous training path. Comes from either a freshly-assigned ID
@@ -44,7 +46,6 @@ class TrainingScreen extends ConsumerStatefulWidget {
   /// (ParticipantGateScreen, returning participant). The same ID can appear
   /// on many sessions; the backend distinguishes sessions by session_id and
   /// groups them by this participant_id (see participant_progress view).
-  final String participantId;
 
   @override
   ConsumerState<TrainingScreen> createState() => _TrainingScreenState();
@@ -195,7 +196,11 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen> {
         context.pushReplacement('/results/$id');
       }
     } else {
-      ref.read(liveSessionProvider.notifier).startSession(widget.participantId);
+      // The session is filed under this device's anonymous id, resolved
+      // here rather than taken from the URL.
+      final deviceId = await DeviceIdentity.current();
+      if (!mounted) return;
+      ref.read(liveSessionProvider.notifier).startSession(deviceId);
     }
   }
 

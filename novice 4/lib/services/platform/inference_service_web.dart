@@ -7,7 +7,6 @@
 
 import 'dart:async';
 import 'dart:collection';
-import 'dart:convert'; // TEMP — for [RAW_SEQUENCE] capture logging
 // ignore: avoid_web_libraries_in_flutter
 import 'dart:js' as js;
 
@@ -107,10 +106,6 @@ class InferenceServiceWeb {
   // sessions.
   final _causalExtractor =
       CprCausalFeatureExtractor(rollingWindow: AppConstants.temporalWindowFrames);
-
-  // TEMP — counter for [RAW_SEQUENCE]/[RAW_RESULT] capture logging, remove
-  // alongside the print() calls once the recoil investigation is closed.
-  int _captureCounter = 0;
 
   // Fallback video dimensions (typical ResolutionPreset.high webcam
   // capture) used only for the handful of frames before
@@ -233,22 +228,7 @@ class InferenceServiceWeb {
     _lastApiCallAt = now;
     try {
       final sequence   = _frameBuffer.toList();
-      // TEMP — capture the exact raw (pre-scaling) window sent to the API,
-      // so a real live sequence can be replayed offline against /predict
-      // for debugging. Remove once the recoil investigation is closed.
-      _captureCounter++;
-      print('[RAW_SEQUENCE #$_captureCounter] ${jsonEncode({'sequence': sequence})}');
       final prediction = await _api.predict(sequence);
-      if (prediction != null) {
-        // TEMP — pairs with the [RAW_SEQUENCE] line above via the same
-        // counter, so you can match "what was sent" to "what came back".
-        print('[RAW_RESULT #$_captureCounter] rate=${prediction.rateLabel} '
-              '(${prediction.rateConfidence.toStringAsFixed(3)})  '
-              'depth=${prediction.depthLabel} '
-              '(${prediction.depthConfidence.toStringAsFixed(3)})  '
-              'recoil=${prediction.recoilLabel} '
-              '(${prediction.recoilConfidence.toStringAsFixed(3)})');
-      }
       if (prediction != null) {
         print('[InferenceServiceWeb] API → ${prediction.resolvedLabel} '
               '(${prediction.resolvedConfidence.toStringAsFixed(2)})');
