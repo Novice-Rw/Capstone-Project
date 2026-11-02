@@ -10,6 +10,8 @@ import { RequireAuth } from "./routes/AppShell"
 import TeamDashboard from "./routes/TeamDashboard"
 import AdminConsole from "./routes/AdminConsole"
 import RoleLanding from "./routes/RoleLanding"
+import TeamPage from "./routes/TeamPage"
+import StartOrganisation from "./routes/StartOrganisation"
 import "./index.css"
 
 /**
@@ -23,6 +25,10 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       <AuthProvider>
         <Routes>
           <Route path="/" element={<App />} />
+          {/* Marketing pages. /team belongs to the signed-in product, so the
+              public team page lives at /our-team. */}
+          <Route path="/our-team" element={<TeamPage />} />
+          <Route path="/start-organisation" element={<StartOrganisation />} />
           <Route path="/signin" element={<SignIn />} />
           <Route path="/signup" element={<SignIn initialMode="signup" />} />
           <Route path="/accept" element={<AcceptInvite />} />

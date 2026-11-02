@@ -82,7 +82,23 @@ export async function submitContactMessage(message: ContactMessage): Promise<boo
       },
       body: JSON.stringify({ ...message, source: "website" }),
     })
-    return res.status === 201
+    if (res.status !== 201) return false
+
+    // Recorded. Now make sure a person hears about it — a table nobody opens
+    // is not an inbox. Deliberately not awaited into the result: the enquiry
+    // is already safe, and a mail outage should not tell the sender their
+    // message failed.
+    void fetch(`${SUPABASE.url}/functions/v1/notify-contact`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE.anonKey,
+        Authorization: `Bearer ${SUPABASE.anonKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(message),
+    }).catch(() => {})
+
+    return true
   } catch {
     return false
   }

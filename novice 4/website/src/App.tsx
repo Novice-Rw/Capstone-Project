@@ -13,12 +13,14 @@ import {
 
 type IconName = "arrow" | "bleeding" | "choking" | "cpr" | "globe" | "phone" | "check"
 
+// In the order the page actually runs. Pricing used to sit above About in
+// the nav while appearing below it on the page, so the menu disagreed with
+// the scroll.
 const navItems = [
   ["Product", "product"],
   ["Training", "training"],
-  ["Pricing", "pricing"],
   ["About", "about"],
-  ["Team", "team"],
+  ["Pricing", "pricing"],
   ["Contact", "contact"],
 ]
 
@@ -143,7 +145,7 @@ function Icon({ name, className = "" }: { name: IconName; className?: string }) 
   )
 }
 
-function ShieldOutline({ className = "" }: { className?: string }) {
+export function ShieldOutline({ className = "" }: { className?: string }) {
   return (
     <svg
       className={className}
@@ -162,7 +164,18 @@ function ShieldOutline({ className = "" }: { className?: string }) {
 
 function Logo({ inverted = false }: { inverted?: boolean }) {
   return (
-    <a className="brand" href="#top" aria-label="Novice home">
+    <a
+      className="brand"
+      href="#top"
+      aria-label="Novice home"
+      onClick={(e) => {
+        // #top is <main>, which already sits at offset 0, so the browser had
+        // nothing to scroll into view and the click did nothing at all.
+        e.preventDefault()
+        window.scrollTo({ top: 0, behavior: "smooth" })
+        history.replaceState(null, "", location.pathname)
+      }}
+    >
       <span
         className={inverted ? "brand-mark brand-mark--inverted" : "brand-mark"}
         aria-hidden="true"
@@ -252,6 +265,7 @@ export default function App() {
         <div className="nav-shell">
           <Logo />
           <nav className="desktop-nav" aria-label="Primary navigation">
+            <Link to="/our-team" className="nav-page-link">Team</Link>
             {navItems.map(([label, href]) => (
               <a href={`#${href}`} key={href}>
                 {label}
@@ -273,6 +287,9 @@ export default function App() {
         </div>
         {menuOpen && (
           <nav className="mobile-nav" aria-label="Mobile navigation">
+            <Link to="/our-team" onClick={() => setMenuOpen(false)}>
+              Team
+            </Link>
             {navItems.map(([label, href]) => (
               <a
                 href={`#${href}`}
@@ -694,58 +711,13 @@ export default function App() {
                 Kinyarwanda or English on-screen coaching
               </li>
             </ul>
-            <a className="button button--light" href="#contact">
+            <Link className="button button--light" to="/start-organisation">
               Partner with Novice <Icon name="arrow" />
-            </a>
+            </Link>
           </article>
         </div>
       </section>
 
-      <section className="team" id="team">
-        <div className="section-heading">
-          <p className="eyebrow">
-            <span /> The people behind Novice
-          </p>
-          <p className="section-index">04 — Team</p>
-        </div>
-        <div className="team-intro">
-          <h2>
-            Small team.
-            <br />
-            <em>Urgent mission.</em>
-          </h2>
-          <p>
-            Jean Robert took an ESHS first-aid course and saw how attendance
-            stands in for ability. Jonathan completed AHA Advanced Cardiovascular
-            Life Support in 2026.
-          </p>
-        </div>
-        <div className="team-grid">
-          <article className="person-card">
-            <div className="person-portrait">
-              <span>JG</span>
-              <ShieldOutline />
-            </div>
-            <div>
-              <h3>Jean Robert Gatwaza</h3>
-              <p>Co-founder · Machine learning · Built and shipped Novice</p>
-            </div>
-          </article>
-          <article className="person-card">
-            <div className="person-portrait">
-              <span>JU</span>
-              <ShieldOutline />
-            </div>
-            <div>
-              <h3>Jonathan Uwizera</h3>
-              <p>
-                Co-founder · Clinical · Final-year medical student · AHA ACLS
-                provider
-              </p>
-            </div>
-          </article>
-        </div>
-      </section>
 
       <section className="contact" id="contact">
         <div className="contact-copy">
@@ -863,7 +835,15 @@ export default function App() {
               Cookie choices
             </button>
           </div>
-          <a href="#top">Back to top ↑</a>
+          <a
+            href="#top"
+            onClick={(e) => {
+              e.preventDefault()
+              window.scrollTo({ top: 0, behavior: "smooth" })
+            }}
+          >
+            Back to top ↑
+          </a>
         </div>
       </footer>
 
