@@ -3,6 +3,7 @@ import { Navigate } from "react-router-dom"
 import { supabase } from "../lib/supabase"
 import { useAuth } from "../lib/auth"
 import AppShell from "./AppShell"
+import CourseAdmin from "./CourseAdmin"
 
 type Overview = {
   organisations: number
@@ -90,6 +91,8 @@ export default function AdminConsole() {
       )}
 
       {error && <p className="auth-error">{error}</p>}
+
+      <CourseAdmin />
 
       <section className="ap-section">
         <h2 className="ap-h2">Organisations</h2>

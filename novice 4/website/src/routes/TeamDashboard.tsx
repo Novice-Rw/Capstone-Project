@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react"
 import { supabase, type Course, type OrgRole } from "../lib/supabase"
 import { useAuth } from "../lib/auth"
 import AppShell from "./AppShell"
+import OrgCourses from "./OrgCourses"
+import OrgInsights from "./OrgInsights"
 
 type Member = {
   user_id: string
@@ -134,6 +136,10 @@ export default function TeamDashboard() {
         <Stat label="Lapsed" value={lapsed.length} tone={lapsed.length ? "warn" : undefined} />
         <Stat label="Never trained" value={neverTrained.length} tone={neverTrained.length ? "warn" : undefined} />
       </div>
+
+      <OrgCourses org={org} canManage={canManage} onChange={load} />
+
+      <OrgInsights orgId={org.id} />
 
       {canManage && <InviteForm orgId={org.id} inviterRole={activeOrg!.role} onDone={load} />}
 

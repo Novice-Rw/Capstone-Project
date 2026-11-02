@@ -1,11 +1,14 @@
 {
   "description": "Practise CPR on any phone camera, follow coaching in Kinyarwanda or English, and keep a record of who can do it.",
   "robots": {
-    "index": false
+    "index": true
   },
   "accessibility": {
     "addBypassLinks": false,
     "ignoreReducedMotion": false
   },
-  "title": "Novice \u2014 first aid training you can verify"
+  "title": "Novice \u2014 first aid training you can verify",
+  "icons": {
+    "icon": "/favicon.ico"
+  }
 }

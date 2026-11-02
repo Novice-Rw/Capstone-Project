@@ -4,7 +4,7 @@ import { useAuth } from "../lib/auth"
 import AppShell from "./AppShell"
 import { NOVICE_CONFIG } from "../config"
 
-type ReleasedCourse = Course & { gate: TrainingGate | null }
+type ReleasedCourse = Course & { gate: TrainingGate | null; released: boolean }
 
 export default function TraineeHub() {
   const { user, activeOrg, emailVerified, workspaces } = useAuth()
@@ -28,28 +28,43 @@ export default function TraineeHub() {
         .order("ended_at", { ascending: false })
         .limit(50)
 
+      // The whole catalogue, not only what this organisation has released.
+      // A trainee should be able to see what exists and what is coming;
+      // draft courses are filtered out by RLS, not here.
+      const catalogueReq = supabase.from("courses").select("*").order("sort_order")
+
       const releasedReq = org
         ? supabase
             .from("organisation_courses")
-            .select("course_id, courses(*)")
+            .select("course_id")
             .eq("organisation_id", org.id)
         : Promise.resolve({ data: [], error: null } as never)
 
-      const [historyRes, releasedRes] = await Promise.all([historyReq, releasedReq])
+      const [historyRes, releasedRes, catalogueRes] = await Promise.all([
+        historyReq,
+        releasedReq,
+        catalogueReq,
+      ])
       if (cancelled) return
 
       setHistory((historyRes.data ?? []) as TrainingSession[])
 
-      const released = ((releasedRes.data ?? []) as unknown as { courses: Course | null }[])
-        .map((r) => r.courses)
-        .filter((c): c is Course => Boolean(c))
+      const releasedIds = new Set(
+        ((releasedRes.data ?? []) as { course_id: string }[]).map((r) => r.course_id),
+      )
+      const released = ((catalogueRes.data ?? []) as Course[]).map((c) => ({
+        ...c,
+        released: releasedIds.has(c.id),
+      }))
 
       // Ask the database for the gate rather than recomputing the rules here.
       // One source of truth means the button and the INSERT policy can never
       // disagree about who may train.
       const withGates: ReleasedCourse[] = await Promise.all(
         released.map(async (c) => {
-          if (!org) return { ...c, gate: null }
+          // Only ask the gate about courses that could plausibly start; a
+          // coming-soon course has nothing to decide.
+          if (!org || !c.released || c.status !== "live") return { ...c, gate: null }
           const { data } = await supabase.rpc("app_training_gate", {
             p_org: org.id,
             p_course: c.id,
@@ -108,14 +123,10 @@ export default function TraineeHub() {
       )}
 
       <section className="app-section">
-        <h2 className="app-h2">Available to you</h2>
+        <h2 className="ap-h2">Courses</h2>
         {loading && <p className="app-muted">Loading…</p>}
         {!loading && courses.length === 0 && (
-          <p className="app-muted">
-            {org
-              ? `${org.name} has not released any courses yet.`
-              : "Nothing to train on yet."}
-          </p>
+          <p className="ap-muted">The catalogue is empty.</p>
         )}
         <div className="course-grid">
           {courses.map((c) => (
@@ -169,37 +180,46 @@ export default function TraineeHub() {
 
 function CourseCard({ course }: { course: ReleasedCourse }) {
   const gate = course.gate
-  const blocked = gate ? !gate.can_train : true
+  const soon = course.status !== "live"
+  const notReleased = !course.released
 
-  // Name the specific condition that failed. A disabled button with no reason
-  // is the thing this screen exists to avoid.
-  const reason = !gate
-    ? "Checking…"
-    : !course.is_live
-      ? "Not ready yet — the model for this technique is still in training."
-      : !gate.email_verified
-        ? "Confirm your email address first."
-        : !gate.member
-          ? "You are not an active member of this organisation."
-          : !gate.org_entitled
-            ? "This organisation's access is paused — it is unverified, suspended, or its trial has ended."
-            : !gate.course_released
-              ? "This organisation has not released this course."
-              : null
+  // Four states, each with a different thing for the reader to do, so each
+  // says which one it is rather than showing the same dead button.
+  const reason = soon
+    ? "Coming soon — the model that scores this technique is still in training."
+    : notReleased
+      ? "Your organisation has not released this course yet."
+      : !gate
+        ? "Checking…"
+        : !gate.email_verified
+          ? "Confirm your email address first."
+          : !gate.member
+            ? "You are not an active member of this organisation."
+            : !gate.org_entitled
+              ? "Your organisation's access is paused — it is unverified, suspended, or its trial has ended."
+              : !gate.can_train
+                ? "Not available to you yet."
+                : null
 
   return (
-    <article className="course-card">
+    <article className={soon ? "course-card course-card--soon" : "course-card"}>
       <div className="course-card__head">
         <h3>{course.name}</h3>
-        {course.eshs_module && <span className="pill">ESHS module {course.eshs_module}</span>}
+        {soon ? (
+          <span className="pill">Coming soon</span>
+        ) : notReleased ? (
+          <span className="pill">Not released</span>
+        ) : reason === null ? (
+          <span className="pill pill--ok">Ready</span>
+        ) : (
+          <span className="pill pill--warn">Locked</span>
+        )}
       </div>
-      <p className="app-muted">
-        {course.assessment_mode === "continuous"
-          ? "Scored on rate, recoil and posture while you compress."
-          : "Scored as an ordered sequence of positions."}
-      </p>
 
-      {blocked ? (
+      {course.description && <p className="ap-muted">{course.description}</p>}
+      {course.eshs_module && <span className="ap-sub">ESHS module {course.eshs_module}</span>}
+
+      {reason ? (
         <p className="course-card__blocked">{reason}</p>
       ) : (
         <a className="button button--light" href={`${NOVICE_CONFIG.sessionUrl}?course=${course.id}`}>

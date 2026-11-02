@@ -59,8 +59,13 @@ export type Organisation = {
 export type Course = {
   id: string
   name: string
+  description: string | null
   eshs_module: number | null
   assessment_mode: "continuous" | "sequence" | "guidance"
+  /** draft never reaches a trainee; RLS filters it out. */
+  status: "draft" | "coming_soon" | "live"
+  sort_order: number
+  /** Kept in step with status by a trigger; prefer status. */
   is_live: boolean
 }
 
