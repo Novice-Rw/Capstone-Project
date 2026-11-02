@@ -1277,16 +1277,44 @@ footer {
 }
 
 /* ── Under-development notice ─────────────────────────────────────────────
-   The platform is not finished and the site says so in its own voice,
-   rather than leaving a visitor to discover it. */
+   Lives inside the fixed .site-header, so it never collides with the nav and
+   costs no layout shift. It retires once the page scrolls: a permanent banner
+   on a 667px-tall phone is a tax on every screen after the first. */
 .dev-notice {
-  background: #131313;
+  background: var(--ink, #131313);
   color: #f4f4f4;
-  font-size: 0.78rem;
-  letter-spacing: 0.04em;
+  font-size: clamp(0.68rem, 2.4vw, 0.78rem);
+  letter-spacing: 0.03em;
   text-align: center;
-  padding: 0.55rem 1rem;
-  line-height: 1.5;
+  padding: 0.5rem 1rem;
+  line-height: 1.45;
+  /* Never more than two lines, whatever the viewport. */
+  max-height: 3.2em;
+  overflow: hidden;
+}
+
+.dev-notice strong {
+  font-weight: 600;
+}
+
+/* Collapse on scroll. The header is fixed and nothing offsets for its height,
+   so changing it here shifts no content. */
+.site-header--scrolled .dev-notice {
+  display: none;
+}
+
+/* Narrow screens keep only the load-bearing half of the sentence. The rest is
+   detail that costs a second line exactly where lines are most expensive. */
+@media (max-width: 760px) {
+  .dev-notice__rest {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dev-notice {
+    transition: padding 200ms ease;
+  }
 }
 
 /* ── Cookie consent ───────────────────────────────────────────────────────
@@ -1343,4 +1371,10 @@ footer {
 @keyframes consent-rise {
   from { opacity: 0; transform: translateY(12px); }
   to   { opacity: 1; transform: translateY(0); }
+}
+
+/* The fixed header is taller while the notice is showing; on short screens
+   that is enough to crowd the centred hero headline. */
+@media (max-height: 700px) {
+  .hero-content { margin-top: 76px; }
 }

@@ -229,15 +229,21 @@ export default function App() {
 
   return (
     <main id="top">
-      <div className="dev-notice">
-        Novice is under active development. CPR practice is available now. More
-        skills and tools for organisations are on the way.
-      </div>
       <header
         className={
           scrolled ? "site-header site-header--scrolled" : "site-header"
         }
       >
+        {/* Inside the fixed header, not above it: as a sibling in normal flow
+            the header simply covered it. Living here it also means the notice
+            adds no layout shift, and it can retire on scroll. */}
+        <div className="dev-notice" role="status">
+          <strong>Under active development.</strong>
+          <span className="dev-notice__rest">
+            {" "}CPR practice is available now. More skills and tools for
+            organisations are on the way.
+          </span>
+        </div>
         <div className="nav-shell">
           <Logo />
           <nav className="desktop-nav" aria-label="Primary navigation">
