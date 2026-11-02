@@ -9,7 +9,23 @@ import { SUPABASE } from "../config"
  * database, never by hiding this value. If a query returns rows it should
  * not, the fix belongs in a policy, not here.
  */
-export const supabase = createClient(SUPABASE.url, SUPABASE.anonKey, {
+export const isConfigured = Boolean(SUPABASE.url && SUPABASE.anonKey)
+
+/**
+ * createClient() throws "supabaseUrl is required" at module scope if the env
+ * vars are missing, and because this module is imported by the router, that
+ * takes down the whole site — including the marketing page, which needs
+ * nothing from Supabase. A build that forgets VITE_SUPABASE_URL should
+ * degrade to "you cannot sign in", not to a blank page for every visitor.
+ *
+ * So fall back to a syntactically valid placeholder. Requests against it fail
+ * as network errors, which the auth screens already surface, and isConfigured
+ * lets anything that cares check first.
+ */
+const url = isConfigured ? SUPABASE.url : "https://unconfigured.invalid"
+const key = isConfigured ? SUPABASE.anonKey : "unconfigured"
+
+export const supabase = createClient(url, key, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
@@ -18,8 +34,6 @@ export const supabase = createClient(SUPABASE.url, SUPABASE.anonKey, {
     detectSessionInUrl: true,
   },
 })
-
-export const isConfigured = Boolean(SUPABASE.url && SUPABASE.anonKey)
 
 /** Roles as the database defines them. */
 export type OrgRole = "owner" | "trainer" | "trainee"

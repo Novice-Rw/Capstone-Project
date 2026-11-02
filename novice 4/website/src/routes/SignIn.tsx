@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react"
+import { useState, type FormEvent, type ReactNode } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { supabase } from "../lib/supabase"
 import { useAuth } from "../lib/auth"
@@ -20,7 +20,12 @@ export default function SignIn({ initialMode = "signin" }: { initialMode?: Mode 
   // An invitation token survives the round trip through sign-up so the
   // invitee lands back on /accept rather than an empty hub.
   const invite = params.get("invite")
-  const next = invite ? `/accept?invite=${encodeURIComponent(invite)}` : "/hub"
+  const nextParam = params.get("next")
+  const next = invite
+    ? `/accept?invite=${encodeURIComponent(invite)}`
+    : nextParam && nextParam.startsWith("/")
+      ? nextParam
+      : "/hub"
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -51,117 +56,169 @@ export default function SignIn({ initialMode = "signin" }: { initialMode?: Mode 
 
   if (sent) {
     return (
-      <AuthShell title="Check your email">
-        <p className="auth-copy">
+      <AuthLayout step="02" label="Confirm">
+        <h1 className="auth-title">
+          Check your<br />
+          <em>email.</em>
+        </h1>
+        <p className="auth-lede">
           We sent a confirmation link to <strong>{email}</strong>. Open it to
           finish setting up your account.
         </p>
-        <p className="auth-copy auth-copy--muted">
-          You cannot start a CPR session until your email is confirmed. That is
-          deliberate: an organisation is vouching for who you are.
+        <p className="auth-fine">
+          You cannot record a session until that address is confirmed. An
+          organisation is vouching for who you are, so the address has to be
+          yours.
         </p>
-      </AuthShell>
+        <p className="auth-alt">
+          <Link to="/">Back to novice.africa</Link>
+        </p>
+      </AuthLayout>
     )
   }
 
+  const signup = mode === "signup"
+
   return (
-    <AuthShell title={mode === "signin" ? "Sign in" : "Create your account"}>
+    <AuthLayout step="01" label={signup ? "Create account" : "Sign in"}>
+      <h1 className="auth-title">
+        {signup ? (
+          <>
+            Start<br />
+            <em>training.</em>
+          </>
+        ) : (
+          <>
+            Welcome<br />
+            <em>back.</em>
+          </>
+        )}
+      </h1>
+
       {invite && (
-        <p className="auth-notice">
-          You were invited to an organisation. {mode === "signin" ? "Sign in" : "Sign up"}{" "}
-          with the address the invitation was sent to.
+        <p className="auth-invite">
+          You have been invited to an organisation. Use the address the
+          invitation was sent to.
         </p>
       )}
 
       <form className="auth-form" onSubmit={submit}>
-        {mode === "signup" && (
-          <label>
-            <span>Full name</span>
+        {signup && (
+          <div className="auth-field">
+            <label htmlFor="name">Full name</label>
             <input
+              id="name"
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               autoComplete="name"
               required
             />
-          </label>
+          </div>
         )}
-        <label>
-          <span>Email</span>
+        <div className="auth-field">
+          <label htmlFor="email">Email</label>
           <input
+            id="email"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             autoComplete="email"
             required
           />
-        </label>
-        <label>
-          <span>Password</span>
+        </div>
+        <div className="auth-field">
+          <label htmlFor="password">Password</label>
           <input
+            id="password"
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            autoComplete={mode === "signin" ? "current-password" : "new-password"}
+            autoComplete={signup ? "new-password" : "current-password"}
             minLength={8}
             required
           />
-        </label>
+          {signup && <span className="auth-hint">At least 8 characters.</span>}
+        </div>
 
-        {error && <p className="auth-error">{error}</p>}
+        {error && (
+          <p className="auth-error" role="alert">
+            {error}
+          </p>
+        )}
 
-        <button className="button button--light" type="submit" disabled={busy}>
-          {busy ? "Working…" : mode === "signin" ? "Sign in" : "Create account"}
+        <button className="button button--light auth-submit" type="submit" disabled={busy}>
+          {busy ? "Working…" : signup ? "Create account" : "Sign in"}
+          <span aria-hidden="true">→</span>
         </button>
       </form>
 
-      {/* Said here because this is the last point before an account exists,
-          and an employer seeing your scores is not something to discover
-          later. Consent is not the lawful basis — notice is still owed. */}
-      {mode === "signup" && (
-        <p className="auth-copy auth-copy--muted">
+      {/* Said here because it is the last point before an account exists, and
+          an employer seeing your scores is not something to discover later.
+          Consent is not the lawful basis, but notice is still owed. */}
+      {signup && (
+        <p className="auth-fine">
           Training you complete through an organisation is visible to that
-          organisation's trainers, including your scores. Sessions stay attached
-          to the organisation you trained with, and stay yours if you leave.
+          organisation's trainers, including your scores. Sessions stay
+          attached to the organisation you trained with, and stay yours if you
+          leave.
         </p>
       )}
 
-      <p className="auth-switch">
-        {mode === "signin" ? (
-          <>
-            No account?{" "}
-            <button type="button" className="text-button" onClick={() => setMode("signup")}>
-              Create one
-            </button>
-          </>
-        ) : (
-          <>
-            Already registered?{" "}
-            <button type="button" className="text-button" onClick={() => setMode("signin")}>
-              Sign in
-            </button>
-          </>
-        )}
+      <p className="auth-alt">
+        {signup ? "Already registered?" : "No account yet?"}{" "}
+        <button type="button" className="auth-link" onClick={() => setMode(signup ? "signin" : "signup")}>
+          {signup ? "Sign in" : "Create one"}
+        </button>
       </p>
-      <p className="auth-switch">
-        <Link to="/">Back to novice.africa</Link>
-      </p>
-    </AuthShell>
+    </AuthLayout>
   )
 }
 
-export function AuthShell({ title, children }: { title: string; children: React.ReactNode }) {
+/**
+ * Split layout: the left panel carries the brand so the signed-in product
+ * reads as the same company as the marketing site, and the right panel is
+ * only the form. On a phone the panel collapses to a band — a full-bleed
+ * photograph above the fold costs a slow connection a great deal and earns
+ * nothing once someone has already decided to sign in.
+ */
+export function AuthLayout({
+  step,
+  label,
+  children,
+}: {
+  step: string
+  label: string
+  children: ReactNode
+}) {
   return (
-    <div className="auth-page">
-      <div className="auth-card">
-        <Link to="/" className="auth-brand">
-          NOVICE
+    <div className="auth-split">
+      <aside className="auth-aside">
+        <Link to="/" className="auth-logo">
+          <span className="brand-mark brand-mark--inverted" aria-hidden="true" />
+          Novice
         </Link>
-        <h1>{title}</h1>
-        {children}
-      </div>
-      <p className="auth-foot">
-        Novice is a training and assessment aid, not a medical device.
-      </p>
+
+        <div className="auth-aside__body">
+          <p className="auth-aside__eyebrow">First-aid capability institutions can verify</p>
+          <p className="auth-aside__quote">
+            Know who can respond <em>when it matters.</em>
+          </p>
+        </div>
+
+        <p className="auth-aside__foot">
+          <span>Rwanda / Africa</span>
+          <span>A training aid, not a medical device</span>
+        </p>
+      </aside>
+
+      <main className="auth-main">
+        <div className="auth-main__inner">
+          <p className="auth-step">
+            <span>{step}</span> {label}
+          </p>
+          {children}
+        </div>
+      </main>
     </div>
   )
 }

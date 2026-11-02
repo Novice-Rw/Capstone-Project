@@ -1380,29 +1380,127 @@ footer {
 }
 
 /* ── Signed-in product ────────────────────────────────────────────────────
-   Shares the marketing palette so the two halves do not feel like different
-   companies, but drops the editorial serif: this half is a tool. */
+   Uses the marketing site's own primitives — 8px letterspaced uppercase
+   labels, underline-only inputs, square 54px buttons — rather than a second
+   vocabulary of rounded cards. The first version of this screen invented one
+   and read as a different company's product. */
 
-.auth-page { min-height: 100svh; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 18px; padding: 32px 20px; }
-.auth-card { width: min(100%, 420px); background: var(--white);
-  border: 1px solid var(--line); border-radius: 16px; padding: 28px; }
-.auth-brand { display: inline-block; font-weight: 700; letter-spacing: 0.18em;
-  font-size: 0.78rem; text-decoration: none; color: var(--ink); margin-bottom: 18px; }
-.auth-card h1 { font-size: 1.5rem; margin: 0 0 16px; }
-.auth-form { display: flex; flex-direction: column; gap: 14px; }
-.auth-form label { display: flex; flex-direction: column; gap: 6px; font-size: 0.82rem; }
-.auth-form input { border: 1px solid var(--line); border-radius: 10px;
-  padding: 11px 12px; font-size: 0.95rem; background: var(--paper); color: var(--ink); }
-.auth-form input:focus-visible { outline: 2px solid var(--green); outline-offset: 1px; }
-.auth-form .button { margin-top: 4px; }
-.auth-copy { font-size: 0.88rem; line-height: 1.6; margin: 12px 0 0; }
-.auth-copy--muted { color: #5d5b56; font-size: 0.8rem; }
-.auth-error { color: #b3261e; font-size: 0.85rem; margin: 4px 0 0; }
-.auth-notice { background: rgba(63,165,53,0.1); border: 1px solid rgba(63,165,53,0.35);
-  border-radius: 10px; padding: 10px 12px; font-size: 0.82rem; margin: 0 0 16px; }
-.auth-switch { font-size: 0.82rem; margin: 14px 0 0; }
-.auth-foot { font-size: 0.72rem; color: #6b6964; }
+.auth-split { min-height: 100svh; display: grid; grid-template-columns: 1.05fr 1fr; }
+
+/* Left: the brand. Flat ink rather than a photograph — this screen is on the
+   critical path for someone who has already decided, and a full-bleed image
+   here would cost a slow connection for no decision it helps make. */
+.auth-aside {
+  background: var(--ink); color: var(--white);
+  padding: 40px max(36px, 4vw);
+  display: flex; flex-direction: column; justify-content: space-between;
+  position: relative; overflow: hidden;
+}
+.auth-aside::after {
+  content: ""; position: absolute; inset: auto -20% -35% auto;
+  width: 70%; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, rgba(63,165,53,0.22), transparent 68%);
+  pointer-events: none;
+}
+.auth-logo {
+  display: inline-flex; align-items: center; gap: 12px;
+  font-family: "DM Serif Display", Georgia, serif;
+  font-size: 1.6rem; color: var(--white); text-decoration: none;
+  position: relative; z-index: 1;
+}
+.auth-aside__body { position: relative; z-index: 1; max-width: 22ch; }
+.auth-aside__eyebrow {
+  font-size: 9px; font-weight: 700; letter-spacing: 0.14em;
+  text-transform: uppercase; color: rgba(255,255,255,0.5);
+  margin: 0 0 20px; line-height: 1.7;
+}
+.auth-aside__quote {
+  font-family: "DM Serif Display", Georgia, serif;
+  font-size: clamp(2rem, 3.4vw, 3.2rem); line-height: 1.05; margin: 0;
+}
+.auth-aside__quote em { font-style: italic; color: var(--green); }
+.auth-aside__foot {
+  position: relative; z-index: 1; margin: 0;
+  display: flex; flex-direction: column; gap: 6px;
+  font-size: 9px; font-weight: 700; letter-spacing: 0.14em;
+  text-transform: uppercase; color: rgba(255,255,255,0.38);
+}
+
+/* Right: only the form. */
+.auth-main { background: var(--paper); display: flex; align-items: center;
+  padding: 48px max(28px, 4vw); }
+.auth-main__inner { width: min(100%, 420px); margin: 0 auto; }
+
+.auth-step {
+  display: flex; align-items: center; gap: 10px; margin: 0 0 22px;
+  font-size: 9px; font-weight: 700; letter-spacing: 0.14em;
+  text-transform: uppercase; color: #8a8882;
+}
+.auth-step span {
+  border: 1px solid var(--line); border-radius: 999px;
+  padding: 3px 8px; color: var(--ink);
+}
+.auth-title {
+  font-family: "DM Serif Display", Georgia, serif; font-weight: 400;
+  font-size: clamp(2.1rem, 4.2vw, 2.9rem); line-height: 1.04;
+  margin: 0 0 18px;
+}
+.auth-title em { font-style: italic; color: var(--green); }
+.auth-lede { font-size: 0.92rem; line-height: 1.65; margin: 0 0 18px; color: #3d3b37; }
+.auth-fine { font-size: 0.76rem; line-height: 1.7; color: #6b6964; margin: 18px 0 0; }
+.auth-hint { display: block; margin-top: 7px; font-size: 0.7rem; color: #8a8882; }
+
+.auth-invite {
+  border-left: 2px solid var(--green); padding: 8px 0 8px 12px;
+  font-size: 0.8rem; line-height: 1.6; margin: 0 0 22px; color: #3d3b37;
+}
+
+.auth-form { margin-top: 26px; }
+.auth-field { margin-bottom: 20px; }
+.auth-field label {
+  display: block; margin-bottom: 2px;
+  color: #8a8882; font-size: 8px; font-weight: 700;
+  letter-spacing: 0.13em; text-transform: uppercase;
+}
+.auth-field input {
+  width: 100%; box-sizing: border-box; padding: 7px 0 9px; line-height: 1.4;
+  border: 0; border-bottom: 1px solid rgba(10,10,10,0.28); border-radius: 0;
+  background: transparent; color: var(--ink); font-size: 0.98rem;
+  transition: border-color 160ms ease;
+}
+.auth-field input:focus { outline: none; border-bottom-color: var(--green); }
+.auth-field input:focus-visible { outline: 2px solid var(--green); outline-offset: 4px; }
+
+.auth-submit { width: 100%; justify-content: space-between; margin-top: 6px; }
+.auth-submit:disabled { opacity: 0.55; cursor: progress; }
+
+.auth-error {
+  color: #a3261e; font-size: 0.8rem; line-height: 1.55; margin: 0 0 16px;
+  border-left: 2px solid #a3261e; padding-left: 12px;
+}
+
+.auth-alt { font-size: 0.82rem; margin: 22px 0 0; color: #6b6964; }
+/* The old markup reused .text-button here, which is color:white — on the
+   paper background the "Create one" link was invisible. */
+.auth-alt a, .auth-link {
+  color: var(--ink); background: none; border: 0; padding: 0;
+  font-size: inherit; font-family: inherit; font-weight: 700;
+  cursor: pointer; text-decoration: underline;
+  text-underline-offset: 3px; text-decoration-thickness: 1px;
+}
+.auth-alt a:hover, .auth-link:hover { color: var(--green-dark); }
+
+@media (max-width: 900px) {
+  .auth-split { grid-template-columns: 1fr; }
+  /* Collapses to a band: the brand still reads, without a tall panel to
+     scroll past before reaching the field you came to fill in. */
+  .auth-aside { padding: 22px max(20px, 5vw) 26px; gap: 18px; }
+  .auth-aside__body { max-width: none; }
+  .auth-aside__eyebrow { display: none; }
+  .auth-aside__quote { font-size: 1.3rem; line-height: 1.15; }
+  .auth-aside__foot { flex-direction: row; gap: 16px; flex-wrap: wrap; }
+  .auth-main { padding: 32px max(20px, 5vw) 56px; align-items: flex-start; }
+}
 
 .app-shell { min-height: 100svh; display: flex; flex-direction: column; }
 .app-bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap;

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom"
 import { supabase } from "../lib/supabase"
 import { useAuth } from "../lib/auth"
-import { AuthShell } from "./SignIn"
+import { AuthLayout } from "./SignIn"
 
 type Result =
   | { state: "working" }
@@ -62,7 +62,7 @@ export default function AcceptInvite() {
   }, [loading, user, token, refresh])
 
   if (!token) return <Navigate to="/hub" replace />
-  if (loading) return <AuthShell title="One moment…"><p className="auth-copy">Checking your invitation.</p></AuthShell>
+  if (loading) return <AuthLayout step="02" label="Invitation"><h1 className="auth-title">One <em>moment.</em></h1><p className="auth-lede">Checking your invitation.</p></AuthLayout>
 
   // Not signed in yet: send them to sign-up carrying the token, so they come
   // straight back here afterwards instead of losing the invitation.
@@ -72,20 +72,24 @@ export default function AcceptInvite() {
 
   if (result.state === "working") {
     return (
-      <AuthShell title="Joining…">
-        <p className="auth-copy">Accepting your invitation.</p>
-      </AuthShell>
+      <AuthLayout step="02" label="Invitation">
+        <h1 className="auth-title">Joining<em>…</em></h1>
+        <p className="auth-lede">Accepting your invitation.</p>
+      </AuthLayout>
     )
   }
 
   if (result.state === "failed") {
     const message = REASONS[result.reason] ?? result.reason
     return (
-      <AuthShell title="We could not accept that invitation">
+      <AuthLayout step="02" label="Invitation">
+        <h1 className="auth-title">
+          That did not<br /><em>work.</em>
+        </h1>
         <p className="auth-error">{message}</p>
         {result.reason === "wrong_account" && (
           <button
-            className="button button--light"
+            className="button button--light auth-submit"
             onClick={async () => {
               await signOut()
               navigate(`/signin?invite=${encodeURIComponent(token)}`, { replace: true })
@@ -94,22 +98,25 @@ export default function AcceptInvite() {
             Sign in as someone else
           </button>
         )}
-        <p className="auth-switch">
+        <p className="auth-alt">
           <Link to="/hub">Go to your hub</Link>
         </p>
-      </AuthShell>
+      </AuthLayout>
     )
   }
 
   return (
-    <AuthShell title="You're in">
-      <p className="auth-copy">
+    <AuthLayout step="03" label="Done">
+      <h1 className="auth-title">
+        You're <em>in.</em>
+      </h1>
+      <p className="auth-lede">
         Your account is now linked to this organisation as{" "}
         <strong>{result.role}</strong>.
       </p>
-      <button className="button button--light" onClick={() => navigate("/hub", { replace: true })}>
-        Continue
+      <button className="button button--light auth-submit" onClick={() => navigate("/hub", { replace: true })}>
+        Continue <span aria-hidden="true">→</span>
       </button>
-    </AuthShell>
+    </AuthLayout>
   )
 }
