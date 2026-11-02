@@ -8,7 +8,7 @@ type Member = {
   role: OrgRole
   status: string
   joined_at: string
-  profiles: { full_name: string | null } | null
+  profiles: { full_name: string | null; email: string | null } | null
 }
 
 type Competence = {
@@ -31,6 +31,16 @@ type Invite = {
 
 const DAY = 86_400_000
 
+/** Rejects rather than hanging for ever if a call never settles. */
+function withTimeout<T>(p: PromiseLike<T>, ms: number): Promise<T> {
+  return Promise.race([
+    p as Promise<T>,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error("Timed out waiting for the mail service.")), ms),
+    ),
+  ])
+}
+
 export default function TeamDashboard() {
   const { activeOrg } = useAuth()
   const org = activeOrg?.organisation
@@ -48,7 +58,7 @@ export default function TeamDashboard() {
     const [m, c, oc, inv] = await Promise.all([
       supabase
         .from("memberships")
-        .select("user_id, role, status, joined_at, profiles(full_name)")
+        .select("user_id, role, status, joined_at, profiles(full_name, email)")
         .eq("organisation_id", org.id)
         .eq("status", "active"),
       supabase.from("current_competence").select("*").eq("organisation_id", org.id),
@@ -143,7 +153,7 @@ export default function TeamDashboard() {
               <tbody>
                 {trainees.map((m) => (
                   <tr key={m.user_id}>
-                    <td>{m.profiles?.full_name || <span className="ap-muted">Unnamed</span>}</td>
+                    <td><PersonName profile={m.profiles} /></td>
                     {courses.map((c) => (
                       <td key={c.id}>
                         <CompetenceCell record={currentFor(m.user_id, c.id)} />
@@ -196,7 +206,7 @@ export default function TeamDashboard() {
             <tbody>
               {staff.map((m) => (
                 <tr key={m.user_id}>
-                  <td>{m.profiles?.full_name || <span className="ap-muted">Unnamed</span>}</td>
+                  <td><PersonName profile={m.profiles} /></td>
                   <td><span className="pill">{m.role}</span></td>
                   <td className="ap-muted">{new Date(m.joined_at).toLocaleDateString()}</td>
                 </tr>
@@ -207,6 +217,13 @@ export default function TeamDashboard() {
       </section>
     </AppShell>
   )
+}
+
+/** A name if we have one, otherwise the address they were invited by. */
+function PersonName({ profile }: { profile: Member["profiles"] }) {
+  if (profile?.full_name) return <>{profile.full_name}</>
+  if (profile?.email) return <span className="ap-sub" style={{ marginTop: 0 }}>{profile.email}</span>
+  return <span className="ap-muted">Unknown</span>
 }
 
 function CompetenceCell({ record }: { record?: Competence }) {
@@ -261,55 +278,70 @@ function InviteForm({ orgId, onDone }: { orgId: string; onDone: () => void }) {
   const [role, setRole] = useState<OrgRole>("trainee")
   const [busy, setBusy] = useState(false)
   const [link, setLink] = useState<string | null>(null)
-  const [emailed, setEmailed] = useState(false)
+  const [mail, setMail] = useState<"idle" | "sending" | "sent" | "failed">("idle")
+  const [mailNote, setMailNote] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [warning, setWarning] = useState<string | null>(null)
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true)
     setError(null)
-    setWarning(null)
+    setMail("idle")
+    setMailNote(null)
     setLink(null)
-    setEmailed(false)
 
     const address = email.trim().toLowerCase()
     const token = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "")
     const acceptUrl = `${location.origin}/accept?invite=${token}`
 
-    const { error } = await supabase.from("invitations").insert({
-      organisation_id: orgId,
-      email: address,
-      role,
-      token,
-    })
-    if (error) {
+    // Step one: the invitation itself. Once this row exists the invitation is
+    // real and the link works, so the form stops being busy here rather than
+    // waiting on the email. The first version awaited the mail call inside
+    // the same try-less block, so when that call never settled the button sat
+    // on "Working…" for ever and never revealed that the invitation had in
+    // fact been created.
+    try {
+      const { error } = await supabase.from("invitations").insert({
+        organisation_id: orgId,
+        email: address,
+        role,
+        token,
+      })
+      if (error) {
+        setBusy(false)
+        return setError(error.message)
+      }
+    } catch (err) {
       setBusy(false)
-      return setError(error.message)
+      return setError(err instanceof Error ? err.message : String(err))
     }
 
-    // Send the actual email. signInWithOtp mails a sign-in link and takes an
-    // emailRedirectTo, so the recipient lands on /accept with the token
-    // already in the URL and signed in — no password to invent before they
-    // have even joined. It works from the browser with the anon key, which
-    // auth.admin.inviteUserByEmail does not: that needs service_role and so
-    // would need a server.
-    const { error: mailError } = await supabase.auth.signInWithOtp({
-      email: address,
-      options: { emailRedirectTo: acceptUrl, shouldCreateUser: true },
-    })
-
     setBusy(false)
-    // The invitation row exists either way, so the link below still works.
-    // Failing to mail is worth saying out loud rather than swallowing: the
-    // usual cause is Supabase's built-in SMTP rate limit, which is a handful
-    // of messages an hour and not meant for real use.
-    if (mailError) setWarning(`The invitation was created, but the email did not send: ${mailError.message}`)
-    else setEmailed(true)
-
     setLink(acceptUrl)
     setEmail("")
     onDone()
+
+    // Step two: try to mail it. Separate state, because a mail failure does
+    // not undo the invitation — it just means sending it is now a manual job.
+    setMail("sending")
+    try {
+      const { error: mailError } = await withTimeout(
+        supabase.auth.signInWithOtp({
+          email: address,
+          options: { emailRedirectTo: acceptUrl, shouldCreateUser: true },
+        }),
+        15_000,
+      )
+      if (mailError) {
+        setMail("failed")
+        setMailNote(mailError.message)
+      } else {
+        setMail("sent")
+      }
+    } catch (err) {
+      setMail("failed")
+      setMailNote(err instanceof Error ? err.message : String(err))
+    }
   }
 
   return (
@@ -339,16 +371,23 @@ function InviteForm({ orgId, onDone }: { orgId: string; onDone: () => void }) {
         </button>
       </form>
       {error && <p className="auth-error">{error}</p>}
-      {warning && <p className="auth-error">{warning}</p>}
       {link && (
         <div className="invite-link">
           <p className="ap-muted">
-            {emailed
-              ? "Emailed. The link below is the same one — keep it in case the message does not arrive."
-              : "Send this to them yourself."}{" "}
+            {mail === "sending" && "Invitation created. Sending the email…"}
+            {mail === "sent" && "Invitation created and emailed. The link below is the same one, in case the message does not arrive."}
+            {mail === "failed" && "Invitation created, but the email did not send — pass this link on yourself."}
+            {mail === "idle" && "Invitation created."}{" "}
             It expires in 14 days and only works for the address it was
             issued to.
           </p>
+          {mail === "failed" && mailNote && (
+            <p className="auth-error">
+              {mailNote}
+              {/* Nearly always the built-in SMTP allowance, which is a few
+                  messages an hour and not meant for production use. */}
+            </p>
+          )}
           <code>{link}</code>
           <button className="auth-link" onClick={() => navigator.clipboard?.writeText(link)}>
             Copy
