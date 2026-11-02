@@ -1,0 +1,10 @@
+{
+  "description": "Explore Novice’s products, pricing, team, sponsors, and company story, with clear navigation and an immersive monochrome design.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

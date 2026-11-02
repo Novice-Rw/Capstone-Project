@@ -31,7 +31,7 @@ import 'package:novice/core/theme/app_theme.dart';
 import 'package:novice/features/history/history_screen.dart';
 import 'package:novice/models/session_model.dart';
 import 'package:novice/providers/session_provider.dart';
-import 'package:novice/services/participant_service.dart';
+import 'package:novice/services/feedback_engine.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -96,7 +96,7 @@ void main() {
   }
 
   setUpAll(() async {
-    if (!GetIt.instance.isRegistered<ParticipantService>()) {
+    if (!GetIt.instance.isRegistered<FeedbackEngine>()) {
       await configureDependencies();
     }
   });

@@ -1,0 +1,59 @@
+{
+  "device": "gpu",
+  "tf": "2.19.1",
+  "windows": 70747,
+  "batch": 64,
+  "steps_per_epoch": 773,
+  "models": [
+    {
+      "model": "BiLSTM",
+      "params": 89229,
+      "ms_step": 155.0678576666845,
+      "min_epoch": 1.9977908996057852,
+      "total_min": 59.933726988173554
+    },
+    {
+      "model": "CNN_LSTM",
+      "params": 54093,
+      "ms_step": 21.517708333324965,
+      "min_epoch": 0.27721980902766996,
+      "total_min": 8.316594270830098
+    },
+    {
+      "model": "GRU",
+      "params": 106829,
+      "ms_step": 34.32770141671426,
+      "min_epoch": 0.44225521991866873,
+      "total_min": 15.478932697153406
+    },
+    {
+      "model": "TCN",
+      "params": 98509,
+      "ms_step": 98.89680208334539,
+      "min_epoch": 1.2741204668404331,
+      "total_min": 38.223614005212994
+    },
+    {
+      "model": "Conv1D",
+      "params": 86797,
+      "ms_step": 20.46261458334205,
+      "min_epoch": 0.2636266845487234,
+      "total_min": 7.908800536461702
+    },
+    {
+      "model": "ST_Transformer",
+      "params": 73229,
+      "ms_step": 83.50540283337675,
+      "min_epoch": 1.0758279398366706,
+      "total_min": 43.03311759346683
+    },
+    {
+      "model": "CNN_BiLSTM",
+      "params": 173453,
+      "ms_step": 181.10229866670124,
+      "min_epoch": 2.333201281156001,
+      "total_min": 69.99603843468003
+    }
+  ],
+  "total_minutes": 242.89082452597864
+}

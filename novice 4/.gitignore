@@ -102,3 +102,14 @@ web/package-lock.json
 
 # Build artifacts
 build/
+
+# ── Logs ─────────────────────────────────────────────────
+flutter_*.log
+*.log
+node_modules/
+*.zip
+_ARCHIVE/
+.env.local
+novice_v2/node_modules/
+website/node_modules/
+website/dist/

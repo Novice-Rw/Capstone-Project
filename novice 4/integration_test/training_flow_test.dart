@@ -64,8 +64,8 @@ import 'package:novice/core/di/injection.dart';
 import 'package:novice/core/theme/app_theme.dart';
 import 'package:novice/features/training/training_screen.dart';
 import 'package:novice/providers/session_provider.dart';
-import 'package:novice/services/participant_service.dart';
 import 'package:novice/services/platform/inference_service_web.dart';
+import 'package:novice/services/feedback_engine.dart';
 
 import 'test_helpers.dart';
 
@@ -84,7 +84,7 @@ void main() {
     // getIt<PoseServiceInterface>() in initState, so GetIt needs a real
     // registration in place before configureDependencies() is skipped on a
     // second run in the same test process.
-    if (!GetIt.instance.isRegistered<ParticipantService>()) {
+    if (!GetIt.instance.isRegistered<FeedbackEngine>()) {
       await configureDependencies();
     }
     overridePoseServiceForTesting();
@@ -94,7 +94,7 @@ void main() {
   testWidgets(
       'start session -> confirmed compressions accumulate -> task accuracy readout',
       (tester) async {
-    await tester.pumpWidget(wrap(const TrainingScreen(participantId: 'P999')));
+    await tester.pumpWidget(wrap(const TrainingScreen()));
 
     // Camera init (real getUserMedia against the fake device) runs on real
     // timers under IntegrationTestWidgetsFlutterBinding. "Start Session"
@@ -132,7 +132,11 @@ void main() {
     );
 
     expect(container.read(liveSessionProvider).isActive, isTrue);
-    expect(container.read(liveSessionProvider).participantId, 'P999');
+    // The id is now generated on the device rather than passed in, so assert
+    // that a session is filed under *some* id rather than a literal one.
+    final filedUnder = container.read(liveSessionProvider).participantId;
+    expect(filedUnder, isNotNull);
+    expect(filedUnder, startsWith('dev_'));
 
     // Budget: ~4s for _waitForPoseBridgeReady's real-time timeout to elapse
     // (window._novicePoseReady is never set under FakePoseService, so this

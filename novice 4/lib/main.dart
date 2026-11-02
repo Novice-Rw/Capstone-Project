@@ -21,9 +21,9 @@ import 'providers/theme_mode_provider.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Flutter web defaults to HASH url strategy (e.g. /#/participant).
+  // Flutter web defaults to HASH url strategy (e.g. /#/training).
   // index.html's JS bridge (launchFlutter / history.pushState) writes
-  // plain paths like "/participant" with NO hash, assuming PATH strategy.
+  // plain paths like "/training" with NO hash, assuming PATH strategy.
   // Without this call, GoRouter listens to window.onhashchange while the
   // JS bridge writes via pushState — two systems disagreeing about where
   // the route lives, which is what produced "Page not found: modules"
@@ -39,9 +39,8 @@ Future<void> main() async {
 
   SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
 
-  // Surface config problems in the console at startup, rather than only
-  // discovering "[ParticipantService] Not configured" when a participant
-  // hits "Confirm & Enrol" deep into the consent flow.
+  // Surface config problems in the console at startup rather than midway
+  // through a session, when the telemetry upload quietly fails.
   Env.warmup();
 
   await configureDependencies();

@@ -1,44 +1,49 @@
-# Novice — ML Pipeline requirements
+# Novice — ML Pipeline requirements  (v3)
 # GNU General Public License v3.0
 # Copyright (C) 2024 Jean Robert Gatwaza — African Leadership University
 #
-# Pin versions for full reproducibility.
-# Tested on macOS M1 Max (arm64) with Python 3.11.
-# Use: pip install -r requirements.txt
+# The v2 file pinned TensorFlow/Keras 2.13 while the notebook used Keras 3
+# idioms throughout (.keras save format, optimizers.AdamW, dict-output models),
+# so `pip install -r requirements.txt` produced an environment the notebook
+# could not run in. It also omitted packages the notebook imported
+# (imbalanced-learn, tf2onnx, onnx) and listed several it never used
+# (mediapipe, albumentations, tensorflowjs, wandb).
 #
-# ── Core ────────────────────────────────────────────────────
-tensorflow-macos==2.13.0       # Apple Silicon native build
-tensorflow-metal==1.0.1        # Metal GPU acceleration on M1 Max
-keras==2.13.1
+# Target: Python 3.11 (Colab default) — the pipeline is tested to parse and run
+# there; see tests/test_notebook_order.py.
+#
+# Use: pip install -r requirements.txt
 
-# ── Pose extraction ──────────────────────────────────────────
-mediapipe==0.10.9
-opencv-python-headless==4.9.0.80
+# ── Core ─────────────────────────────────────────────────────────────────
+# Keras 3 is required: the pipeline uses the .keras format, keras.backend
+# .clear_session() semantics, and optimizers.AdamW / schedules from Keras 3.
+tensorflow>=2.16,<2.20          # bundles Keras 3
+# Apple Silicon: `pip install tensorflow-macos tensorflow-metal` instead.
 
-# ── Data ─────────────────────────────────────────────────────
-numpy==1.26.4
-pandas==2.2.1
-scipy==1.13.0
-scikit-learn==1.4.2
-h5py==3.11.0
+# ── Data ─────────────────────────────────────────────────────────────────
+numpy>=1.26,<2.2
+pandas>=2.1
+scikit-learn>=1.4
+scipy>=1.11
 
-# ── ML export ────────────────────────────────────────────────
-tensorflowjs==4.17.0           # .h5 → TFJS graph model for web
-# TFLite converter is bundled with tensorflow-macos — no separate install
+# ── Dataset acquisition (Stage 0) ────────────────────────────────────────
+huggingface_hub>=0.34
 
-# ── Augmentation ─────────────────────────────────────────────
-albumentations==1.4.2
+# ── Notebook / plotting ──────────────────────────────────────────────────
+matplotlib>=3.8
+seaborn>=0.13
+jupyter>=1.0
 
-# ── Experiment tracking (optional) ───────────────────────────
-wandb==0.16.6                  # set WANDB_API_KEY in .env to enable
+# ── Optional: ONNX export for the edge target (Stage 10) ─────────────────
+# Uncomment when targeting ONNX Runtime / OpenCV DNN.
+# tf2onnx>=1.16
+# onnx>=1.15
 
-# ── Notebook / analysis ──────────────────────────────────────
-jupyter==1.0.0
-matplotlib==3.8.4
-seaborn==0.13.2
-tqdm==4.66.2
-
-# ── Utilities ────────────────────────────────────────────────
-pyyaml==6.0.1
-python-dotenv==1.0.1
-click==8.1.7
+# ── Deliberately NOT required ────────────────────────────────────────────
+# imbalanced-learn : v2 used RandomOverSampler, which balanced the combined
+#                    triple rather than each task and inverted the recoil
+#                    balance (44/56 -> 67/33). v3 handles imbalance once, via
+#                    per-class positive weights in the BCE loss.
+# mediapipe        : pose extraction happens in the Flutter client, not here.
+# tensorflowjs     : the web target loads the .keras model server-side.
+# wandb            : no experiment tracking wired up; add it if you want it.

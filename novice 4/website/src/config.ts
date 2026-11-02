@@ -1,0 +1,92 @@
+export const NOVICE_CONFIG = {
+  contactEmail: "noviceafrica@gmail.com",
+  /**
+   * The training app now ships inside this same deployment at /app/, so this
+   * is a same-origin path rather than a link off to another site. Enrolment,
+   * consent and the CPR session all live behind it exactly as before.
+   */
+  appUrl: "/app/home",
+  country: "Rwanda",
+  region: "Africa",
+  traineePriceUsd: 15,
+  /** Shown as a banner and in the footer; the platform is not finished. */
+  status: "under-development",
+  /**
+   * The model Space sleeps when idle. Touching /health on intent to click
+   * wakes it so the first real session does not pay the cold start.
+   */
+  modelHealthUrl: "https://jeanrobert-novice.hf.space/health",
+} as const
+
+/**
+ * Supabase, read from Vercel env at build time. Both values are public by
+ * design (anon key). Anything that must not be world-readable has to be
+ * enforced by row-level security on the table, never by hiding this key.
+ */
+export const SUPABASE = {
+  url: import.meta.env.VITE_SUPABASE_URL ?? "",
+  anonKey: import.meta.env.VITE_SUPABASE_ANON_KEY ?? "",
+} as const
+
+export type ContactMessage = {
+  name: string
+  email: string
+  interest: string
+  message: string
+}
+
+export type TrainingSessionRequest = {
+  procedure: "cpr"
+  locale: string
+}
+
+export interface NovicePlatformGateway {
+  startTrainingSession(request: TrainingSessionRequest): Promise<{
+    sessionId: string
+  }>
+  submitContact(message: ContactMessage): Promise<void>
+}
+
+export function createContactEmailLink(message: ContactMessage) {
+  const subject = encodeURIComponent(`Novice enquiry · ${message.interest}`)
+  const body = encodeURIComponent(
+    `Name: ${message.name}\nEmail: ${message.email}\nInterest: ${message.interest}\n\n${message.message}`,
+  )
+
+  return `mailto:${NOVICE_CONFIG.contactEmail}?subject=${subject}&body=${body}`
+}
+
+/**
+ * Posts an enquiry to Supabase, falling back to the mail client.
+ *
+ * The table requires an anon INSERT-only policy and no SELECT — an enquiry
+ * list that anyone could read back with the shipped key would be worse than
+ * no form at all. Until `contact_messages` exists with that policy, this
+ * returns false and the caller opens the mailto link, so no enquiry is lost.
+ */
+export async function submitContactMessage(message: ContactMessage): Promise<boolean> {
+  if (!SUPABASE.url || !SUPABASE.anonKey) return false
+  try {
+    const res = await fetch(`${SUPABASE.url}/rest/v1/contact_messages`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE.anonKey,
+        Authorization: `Bearer ${SUPABASE.anonKey}`,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify({ ...message, source: "website" }),
+    })
+    return res.status === 201
+  } catch {
+    return false
+  }
+}
+
+/** Wakes the sleeping model Space. Fire-and-forget; failures are irrelevant. */
+let warmed = false
+export function warmModel() {
+  if (warmed) return
+  warmed = true
+  void fetch(NOVICE_CONFIG.modelHealthUrl, { mode: "no-cors" }).catch(() => {})
+}

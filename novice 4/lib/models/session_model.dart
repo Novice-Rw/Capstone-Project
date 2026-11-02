@@ -17,6 +17,9 @@ part 'session_model.g.dart';
 class SessionModel with _$SessionModel {
   const factory SessionModel({
     required String id,
+    /// Anonymous device id (see DeviceIdentity), not a study participant id.
+    /// The field name is kept so sessions already saved in local storage
+    /// still deserialise; renaming it would silently orphan a user's history.
     required String participantId,
     required DateTime startedAt,
     required DateTime endedAt,
