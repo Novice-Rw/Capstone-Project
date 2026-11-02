@@ -86,7 +86,12 @@ export default function TeamDashboard() {
   }, [load])
 
   const trainees = members.filter((m) => m.role === "trainee")
-  const staff = members.filter((m) => m.role !== "trainee")
+  const trainers = members.filter((m) => m.role === "trainer")
+  // Owners are not part of a trainer's roster, and the database no longer
+  // returns them to one. Kept separate here too rather than listed together
+  // with trainers: they are a different thing, not a senior version.
+  const owners = members.filter((m) => m.role === "owner")
+  const isOwner = activeOrg?.role === "owner"
 
   const currentFor = (userId: string, courseId: string) =>
     competence.find((c) => c.user_id === userId && c.course_id === courseId)
@@ -130,7 +135,7 @@ export default function TeamDashboard() {
         <Stat label="Never trained" value={neverTrained.length} tone={neverTrained.length ? "warn" : undefined} />
       </div>
 
-      {canManage && <InviteForm orgId={org.id} onDone={load} />}
+      {canManage && <InviteForm orgId={org.id} inviterRole={activeOrg!.role} onDone={load} />}
 
       <section className="ap-section">
         <h2 className="ap-h2">Trainees</h2>
@@ -199,22 +204,48 @@ export default function TeamDashboard() {
       )}
 
       <section className="ap-section">
-        <h2 className="ap-h2">Trainers and owners</h2>
-        <div className="table-wrap">
-          <table className="ap-table">
-            <thead><tr><th>Name</th><th>Role</th><th>Joined</th></tr></thead>
-            <tbody>
-              {staff.map((m) => (
-                <tr key={m.user_id}>
-                  <td><PersonName profile={m.profiles} /></td>
-                  <td><span className="pill">{m.role}</span></td>
-                  <td className="ap-muted">{new Date(m.joined_at).toLocaleDateString()}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <h2 className="ap-h2">Trainers</h2>
+        {trainers.length === 0 ? (
+          <p className="ap-muted">No trainers yet.</p>
+        ) : (
+          <div className="table-wrap">
+            <table className="ap-table">
+              <thead><tr><th>Name</th><th>Joined</th></tr></thead>
+              <tbody>
+                {trainers.map((m) => (
+                  <tr key={m.user_id}>
+                    <td><PersonName profile={m.profiles} /></td>
+                    <td className="ap-muted">{new Date(m.joined_at).toLocaleDateString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
+
+      {isOwner && owners.length > 0 && (
+        <section className="ap-section">
+          <h2 className="ap-h2">Owners</h2>
+          <p className="ap-muted">
+            Owners can invite trainers and other owners. Trainers cannot, and
+            do not see this list.
+          </p>
+          <div className="table-wrap">
+            <table className="ap-table">
+              <thead><tr><th>Name</th><th>Joined</th></tr></thead>
+              <tbody>
+                {owners.map((m) => (
+                  <tr key={m.user_id}>
+                    <td><PersonName profile={m.profiles} /></td>
+                    <td className="ap-muted">{new Date(m.joined_at).toLocaleDateString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </AppShell>
   )
 }
@@ -273,7 +304,18 @@ function Stat({ label, value, tone }: { label: string; value: number; tone?: "wa
  * against the invitee's own address, so a copied link is useless to anyone
  * it was not addressed to.
  */
-function InviteForm({ orgId, onDone }: { orgId: string; onDone: () => void }) {
+function InviteForm({
+  orgId,
+  inviterRole,
+  onDone,
+}: {
+  orgId: string
+  inviterRole: OrgRole
+  onDone: () => void
+}) {
+  // Mirrors app_can_invite_role(). The database is the boundary — this only
+  // avoids offering a choice that would be rejected.
+  const allowed: OrgRole[] = inviterRole === "owner" ? ["trainee", "trainer", "owner"] : ["trainee"]
   const [email, setEmail] = useState("")
   const [role, setRole] = useState<OrgRole>("trainee")
   const [busy, setBusy] = useState(false)
@@ -360,11 +402,17 @@ function InviteForm({ orgId, onDone }: { orgId: string; onDone: () => void }) {
         </div>
         <div className="auth-field">
           <label htmlFor="inv-role">Role</label>
-          <select id="inv-role" value={role} onChange={(e) => setRole(e.target.value as OrgRole)}>
-            <option value="trainee">Trainee</option>
-            <option value="trainer">Trainer</option>
-            <option value="owner">Owner</option>
-          </select>
+          {allowed.length === 1 ? (
+            <input id="inv-role" value="Trainee" readOnly aria-readonly="true" />
+          ) : (
+            <select id="inv-role" value={role} onChange={(e) => setRole(e.target.value as OrgRole)}>
+              {allowed.map((r) => (
+                <option key={r} value={r}>
+                  {r[0].toUpperCase() + r.slice(1)}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
         <button className="button button--light" type="submit" disabled={busy}>
           {busy ? "Working…" : "Create invitation"}
