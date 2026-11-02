@@ -1,0 +1,12 @@
+# Nothing above the app should ever reach Vercel. The deployment root is
+# "novice 4" (set Root Directory in the Vercel project settings); this file
+# is the safety net for the case where the CLI falls back to the git root.
+cpr_coach_data/
+cpr_coach_checkpoints_v3/
+_ARCHIVE/
+manuscript_figures/
+*.zip
+*.tar.gz
+*.pkl
+*.ipynb
+*.pdf

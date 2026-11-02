@@ -9,3 +9,9 @@ node_modules/
 build/
 .pub-cache/
 *.log
+# Training corpora and checkpoints — multi-gigabyte, never belongs in git.
+# cpr_coach_data/ alone is ~7.5 GB, including a 2.4 GB Keypoints.tar.gz.
+cpr_coach_data/
+cpr_coach_checkpoints_v3/
+_ARCHIVE/
+*.zip
