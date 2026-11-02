@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { supabase } from "../lib/supabase"
 import { useAuth } from "../lib/auth"
+import { defaultRouteFor } from "../lib/routes"
 
 type Mode = "signin" | "signup"
 
@@ -21,11 +22,14 @@ export default function SignIn({ initialMode = "signin" }: { initialMode?: Mode 
   // invitee lands back on /accept rather than an empty hub.
   const invite = params.get("invite")
   const nextParam = params.get("next")
-  const next = invite
+  // Where to go when the caller did not say. Resolved after sign-in, once
+  // the role is actually known — before that there is nothing to branch on.
+  const explicitNext = invite
     ? `/accept?invite=${encodeURIComponent(invite)}`
     : nextParam && nextParam.startsWith("/")
       ? nextParam
-      : "/hub"
+      : null
+  const next = explicitNext ?? "/hub"
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -48,10 +52,20 @@ export default function SignIn({ initialMode = "signin" }: { initialMode?: Mode 
     }
 
     const { error } = await supabase.auth.signInWithPassword({ email, password })
+    if (error) {
+      setBusy(false)
+      return setError(error.message)
+    }
+    const ctx = await refresh()
     setBusy(false)
-    if (error) return setError(error.message)
-    await refresh()
-    navigate(next, { replace: true })
+    navigate(
+      explicitNext ??
+        defaultRouteFor({
+          isPlatformAdmin: ctx.isPlatformAdmin,
+          role: ctx.workspaces[0]?.role ?? null,
+        }),
+      { replace: true },
+    )
   }
 
   if (sent) {

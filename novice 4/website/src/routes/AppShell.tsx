@@ -1,4 +1,4 @@
-import { Link, Navigate, useLocation } from "react-router-dom"
+import { Link, NavLink, Navigate, useLocation } from "react-router-dom"
 import type { ReactNode } from "react"
 import { useAuth } from "../lib/auth"
 
@@ -21,7 +21,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="app-shell">
       <header className="app-bar">
-        <Link to="/hub" className="app-brand">
+        <Link to="/go" className="app-brand">
           NOVICE
         </Link>
 
@@ -44,9 +44,21 @@ export default function AppShell({ children }: { children: ReactNode }) {
         )}
 
         <nav className="app-nav">
-          <Link to="/hub">Training</Link>
-          {(role === "owner" || role === "trainer") && <Link to="/team">Team</Link>}
-          {isPlatformAdmin && <Link to="/admin">Admin</Link>}
+          {/* Everyone can train, including staff — a trainer who cannot do
+              the thing they assess is not a trainer. */}
+          <NavLink to="/hub" className={({ isActive }) => (isActive ? "is-active" : "")}>
+            Training
+          </NavLink>
+          {(role === "owner" || role === "trainer") && (
+            <NavLink to="/team" className={({ isActive }) => (isActive ? "is-active" : "")}>
+              Team
+            </NavLink>
+          )}
+          {isPlatformAdmin && (
+            <NavLink to="/admin" className={({ isActive }) => (isActive ? "is-active" : "")}>
+              Admin
+            </NavLink>
+          )}
         </nav>
 
         <div className="app-bar__end">
