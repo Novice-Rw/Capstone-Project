@@ -1556,3 +1556,64 @@ footer {
   .app-bar { gap: 10px; }
   .app-user { display: none; }
 }
+
+/* ── Dashboards ───────────────────────────────────────────────────────────
+   Same primitives as the auth screens and the marketing site: serif heading
+   with a green italic, 8-9px letterspaced uppercase meta, square edges. */
+
+.ap-head { display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 20px; flex-wrap: wrap; margin-bottom: 26px; }
+.ap-eyebrow { font-size: 9px; font-weight: 700; letter-spacing: 0.14em;
+  text-transform: uppercase; color: #8a8882; margin: 0 0 8px; }
+.ap-title { font-family: "DM Serif Display", Georgia, serif; font-weight: 400;
+  font-size: clamp(1.9rem, 3.4vw, 2.6rem); line-height: 1.05; margin: 0; }
+.ap-title em { font-style: italic; color: var(--green); }
+.ap-h2 { font-size: 0.82rem; font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--ink); margin: 0 0 8px; }
+.ap-lede { font-size: 0.92rem; line-height: 1.6; color: #3d3b37; }
+.ap-muted { color: #6b6964; font-size: 0.84rem; line-height: 1.6; }
+.ap-section { margin-top: 38px; }
+.ap-state { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ap-sub { display: block; font-size: 0.72rem; color: #8a8882; margin-top: 3px; }
+.ap-sub--warn { color: #8a5a00; }
+.ap-actions { display: flex; gap: 14px; flex-wrap: wrap; }
+.ap-actions .auth-link:disabled { opacity: 0.4; cursor: progress; }
+
+.stat-row { display: grid; gap: 1px; background: var(--line);
+  border: 1px solid var(--line);
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); }
+.stat { background: var(--paper); padding: 14px 16px; display: flex;
+  flex-direction: column; gap: 4px; }
+.stat--warn { background: rgba(255,186,8,0.12); }
+.stat__value { font-family: "DM Serif Display", Georgia, serif; font-size: 1.9rem; line-height: 1; }
+.stat--warn .stat__value { color: #8a5a00; }
+.stat__label { font-size: 8px; font-weight: 700; letter-spacing: 0.13em;
+  text-transform: uppercase; color: #8a8882; }
+
+.ap-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+.ap-table th { text-align: left; font-size: 8px; font-weight: 700;
+  letter-spacing: 0.13em; text-transform: uppercase; color: #8a8882;
+  padding: 10px 14px 10px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.ap-table td { padding: 13px 14px 13px 0; border-bottom: 1px solid var(--line);
+  vertical-align: top; }
+.ap-table tbody tr:hover { background: rgba(10,10,10,0.025); }
+
+.invite-form { display: grid; gap: 16px; align-items: end; margin-top: 12px;
+  grid-template-columns: minmax(200px, 1fr) 150px auto; }
+.invite-form .auth-field { margin-bottom: 0; }
+.invite-form select {
+  width: 100%; box-sizing: border-box; padding: 7px 0 9px; line-height: 1.4;
+  border: 0; border-bottom: 1px solid rgba(10,10,10,0.28); border-radius: 0;
+  background: transparent; color: var(--ink); font-size: 0.98rem;
+}
+.invite-link { margin-top: 16px; border-left: 2px solid var(--green);
+  padding: 10px 0 10px 14px; }
+.invite-link code { display: block; margin: 8px 0; font-size: 0.76rem;
+  word-break: break-all; color: var(--ink); }
+
+.app-nav a.is-active { color: var(--white); box-shadow: inset 0 -2px 0 var(--green); }
+
+@media (max-width: 760px) {
+  .invite-form { grid-template-columns: 1fr; }
+  .ap-table { font-size: 0.8rem; }
+}

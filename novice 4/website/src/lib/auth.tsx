@@ -24,7 +24,9 @@ type AuthValue = {
   /** The organisation currently being acted in; null for a user with none. */
   activeOrg: Workspace | null
   setActiveOrgId: (id: string) => void
-  refresh: () => Promise<void>
+  /** Reloads session + role, and returns what it loaded so a caller can
+   *  route on it immediately — React state is not readable synchronously. */
+  refresh: () => Promise<{ isPlatformAdmin: boolean; workspaces: Workspace[] }>
   signOut: () => Promise<void>
 }
 
@@ -53,7 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!current) {
       setWorkspaces([])
       setIsPlatformAdmin(false)
-      return
+      return { isPlatformAdmin: false, workspaces: [] as Workspace[] }
     }
 
     const [memberRes, adminRes] = await Promise.all([
@@ -71,12 +73,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       organisations: Organisation | null
     })[]
 
-    setWorkspaces(
-      rows
-        .filter((r) => r.organisations)
-        .map((r) => ({ organisation: r.organisations as Organisation, role: r.role })),
-    )
-    setIsPlatformAdmin((adminRes.data?.length ?? 0) > 0)
+    const loaded: Workspace[] = rows
+      .filter((r) => r.organisations)
+      .map((r) => ({ organisation: r.organisations as Organisation, role: r.role }))
+    const admin = (adminRes.data?.length ?? 0) > 0
+
+    setWorkspaces(loaded)
+    setIsPlatformAdmin(admin)
+    return { isPlatformAdmin: admin, workspaces: loaded }
   }
 
   useEffect(() => {
@@ -131,7 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refresh: async () => {
       const { data } = await supabase.auth.getSession()
       setSession(data.session)
-      await loadContext(data.session)
+      return await loadContext(data.session)
     },
     signOut: async () => {
       await supabase.auth.signOut()
