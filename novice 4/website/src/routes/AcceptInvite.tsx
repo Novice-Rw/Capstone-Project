@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom"
 import { supabase } from "../lib/supabase"
 import { useAuth } from "../lib/auth"
@@ -27,8 +27,18 @@ export default function AcceptInvite() {
   const [result, setResult] = useState<Result>({ state: "working" })
   const navigate = useNavigate()
 
+  // Accepting is not idempotent: app_accept_invitation() looks for a row
+  // with accepted_at still null, so a second call reports the invitation as
+  // already used. refresh() is re-created on every AuthProvider render and
+  // the effect calls it, so leaving it in the dependency array made the
+  // effect re-fire, the RPC run twice, and a perfectly good invitation show
+  // "already used". Attempt it once per token.
+  const attempted = useRef<string | null>(null)
+
   useEffect(() => {
     if (loading || !user || !token) return
+    if (attempted.current === token) return
+    attempted.current = token
     let cancelled = false
 
     ;(async () => {
@@ -59,7 +69,9 @@ export default function AcceptInvite() {
     return () => {
       cancelled = true
     }
-  }, [loading, user, token, refresh])
+    // refresh is deliberately not a dependency — see attempted above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, user, token])
 
   if (!token) return <Navigate to="/hub" replace />
   if (loading) return <AuthLayout step="02" label="Invitation"><h1 className="auth-title">One <em>moment.</em></h1><p className="auth-lede">Checking your invitation.</p></AuthLayout>

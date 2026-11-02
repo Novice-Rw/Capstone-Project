@@ -261,23 +261,53 @@ function InviteForm({ orgId, onDone }: { orgId: string; onDone: () => void }) {
   const [role, setRole] = useState<OrgRole>("trainee")
   const [busy, setBusy] = useState(false)
   const [link, setLink] = useState<string | null>(null)
+  const [emailed, setEmailed] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [warning, setWarning] = useState<string | null>(null)
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setBusy(true)
     setError(null)
+    setWarning(null)
     setLink(null)
+    setEmailed(false)
+
+    const address = email.trim().toLowerCase()
     const token = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "")
+    const acceptUrl = `${location.origin}/accept?invite=${token}`
+
     const { error } = await supabase.from("invitations").insert({
       organisation_id: orgId,
-      email: email.trim().toLowerCase(),
+      email: address,
       role,
       token,
     })
+    if (error) {
+      setBusy(false)
+      return setError(error.message)
+    }
+
+    // Send the actual email. signInWithOtp mails a sign-in link and takes an
+    // emailRedirectTo, so the recipient lands on /accept with the token
+    // already in the URL and signed in — no password to invent before they
+    // have even joined. It works from the browser with the anon key, which
+    // auth.admin.inviteUserByEmail does not: that needs service_role and so
+    // would need a server.
+    const { error: mailError } = await supabase.auth.signInWithOtp({
+      email: address,
+      options: { emailRedirectTo: acceptUrl, shouldCreateUser: true },
+    })
+
     setBusy(false)
-    if (error) return setError(error.message)
-    setLink(`${location.origin}/accept?invite=${token}`)
+    // The invitation row exists either way, so the link below still works.
+    // Failing to mail is worth saying out loud rather than swallowing: the
+    // usual cause is Supabase's built-in SMTP rate limit, which is a handful
+    // of messages an hour and not meant for real use.
+    if (mailError) setWarning(`The invitation was created, but the email did not send: ${mailError.message}`)
+    else setEmailed(true)
+
+    setLink(acceptUrl)
     setEmail("")
     onDone()
   }
@@ -309,11 +339,15 @@ function InviteForm({ orgId, onDone }: { orgId: string; onDone: () => void }) {
         </button>
       </form>
       {error && <p className="auth-error">{error}</p>}
+      {warning && <p className="auth-error">{warning}</p>}
       {link && (
         <div className="invite-link">
           <p className="ap-muted">
-            Send this to them. It expires in 14 days and only works for the
-            address it was issued to.
+            {emailed
+              ? "Emailed. The link below is the same one — keep it in case the message does not arrive."
+              : "Send this to them yourself."}{" "}
+            It expires in 14 days and only works for the address it was
+            issued to.
           </p>
           <code>{link}</code>
           <button className="auth-link" onClick={() => navigator.clipboard?.writeText(link)}>
