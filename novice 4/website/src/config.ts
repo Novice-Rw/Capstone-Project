@@ -1,11 +1,16 @@
 export const NOVICE_CONFIG = {
   contactEmail: "noviceafrica@gmail.com",
   /**
-   * The training app now ships inside this same deployment at /app/, so this
-   * is a same-origin path rather than a link off to another site. Enrolment,
-   * consent and the CPR session all live behind it exactly as before.
+   * The Flutter app at /app/ is now only the CPR session itself — camera,
+   * pose, scoring. Everything around it (who you are, which organisation
+   * released the course, whether you may train at all) belongs to the new
+   * signed-in product, so nothing links to /app/home any more: that screen
+   * is the old product's front door and reaching it skips the gate.
+   *
+   * A trainee enters at /app/consent, which states what the camera does and
+   * then goes straight to /app/training.
    */
-  appUrl: "/app/home",
+  sessionUrl: "/app/consent",
   country: "Rwanda",
   region: "Africa",
   traineePriceUsd: 15,

@@ -1,5 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react"
+import { Link } from "react-router-dom"
 import { createContactEmailLink, NOVICE_CONFIG, warmModel } from "./config"
+import { useAuth } from "./lib/auth"
 import {
   type ConsentState,
   denyConsent,
@@ -171,6 +173,9 @@ function Logo({ inverted = false }: { inverted?: boolean }) {
 }
 
 export default function App() {
+  // Only to decide where the CTA points; the marketing page itself renders
+  // identically signed in or out.
+  const { user } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [sent, setSent] = useState(false)
@@ -321,16 +326,21 @@ export default function App() {
             attempt against the technique it can actually see.
           </p>
           <div className="hero-actions">
-            <a
+            {/* Goes into the product, never straight into the engine. A
+                signed-in trainee lands on their hub; everyone else signs in
+                first. Linking to /app/home here was what let someone reach
+                the CPR screen without an organisation, an entitlement or a
+                verified email. */}
+            <Link
               className="button button--light"
-              href={NOVICE_CONFIG.appUrl}
+              to={user ? "/hub" : "/signin"}
               onMouseEnter={warmModel}
               onFocus={warmModel}
               onTouchStart={warmModel}
               onClick={() => track("try_novice_click")}
             >
               Try Novice <Icon name="arrow" />
-            </a>
+            </Link>
             <button className="text-button" onClick={toggleDemo}>
               <span className={playing ? "play-icon is-playing" : "play-icon"}>
                 {playing ? "Ⅱ" : "▶"}
