@@ -10,43 +10,47 @@
 -- age_range, language_preference, prior_cpr_training and consent timestamps.
 -- That is personal data about research subjects under Law No. 058/2021.
 
-begin;
+-- No explicit BEGIN/COMMIT here: `supabase db push` already wraps each
+-- migration in its own transaction, and a nested BEGIN would warn and then
+-- the COMMIT would close the CLI's transaction early, leaving whatever
+-- followed to apply outside it. Either the whole file lands or none of it.
 
 -- ─────────────────────────────────────────────────────────────────────────
 -- 1. Close the participants read leak
 -- ─────────────────────────────────────────────────────────────────────────
--- The app needs exactly one thing from this table without a login: the list of
--- participant ids, so a returning participant can pick their own instead of
--- retyping it. It does not need their age band or training history to do that.
--- So expose a view with only the id, and stop exposing the base table.
+-- Written when the app still had an enrolment dropdown that listed every
+-- participant id. That flow is gone: participant_service.dart and the whole
+-- research feature were removed, and sessions are now filed under an
+-- anonymous device id. So this table is no longer something the app reads or
+-- writes at all — it is finished pilot evidence.
+--
+-- Treat it that way. No anon access of any kind; reach it through the
+-- dashboard or service_role, which is what you would use to export it anyway.
 
 alter table public.participants enable row level security;
 
--- Remove any policy that lets anon read the base table.
-drop policy if exists "participants are viewable by everyone" on public.participants;
-drop policy if exists "Enable read access for all users"      on public.participants;
-drop policy if exists "anon_select_participants"              on public.participants;
+-- Drop every existing policy by name rather than guessing. The table was
+-- created by hand outside the CLI, so the permissive read policy could be
+-- called anything, and a guessed DROP that misses leaves the leak wide open.
+do $$
+declare p record;
+begin
+  for p in
+    select policyname from pg_policies
+    where schemaname = 'public' and tablename = 'participants'
+  loop
+    execute format('drop policy %I on public.participants', p.policyname);
+  end loop;
+end $$;
 
-create or replace view public.participants_public
-  with (security_invoker = off) as
-  select participant_id
-  from public.participants
-  order by participant_id;
+-- Removing the grant is what actually closes it: with no table privilege,
+-- anon cannot read these rows however the policies are written.
+revoke all on public.participants from anon;
 
-revoke all on public.participants        from anon;
-grant  select on public.participants_public to anon;
-
--- Enrolment still has to create rows, so keep insert — and only insert.
-create policy "anon may enrol" on public.participants
-  for insert to anon with check (true);
-
--- ACTION REQUIRED IN THE APP after this runs:
---   lib/services/participant_service.dart currently does
---     GET /rest/v1/participants?select=...
---   It must become
---     GET /rest/v1/participants_public?select=participant_id
---   Until that change ships, the returning-participant dropdown will come
---   back empty. Registration is unaffected.
+-- Deliberately no replacement policy and no participants_public view. The
+-- earlier draft of this file created both, plus an insert policy for
+-- enrolment — but it also revoked anon's INSERT privilege in the same
+-- breath, so that policy could never have fired. Nothing inserts here now.
 
 -- ─────────────────────────────────────────────────────────────────────────
 -- 2. Website tables — insert-only, never readable with the anon key
@@ -178,12 +182,10 @@ create policy "members read their own memberships" on public.memberships
       and m2.role in ('owner','trainer')
   ));
 
-commit;
 
 -- ── Verify after running ────────────────────────────────────────────────
 --   With the anon key, these must now hold:
 --     GET /rest/v1/participants          -> 401/empty, NOT a row list
---     GET /rest/v1/participants_public   -> ids only, no demographics
 --     GET /rest/v1/contact_messages      -> empty or error, never rows
 --     POST /rest/v1/contact_messages     -> 201
 --     GET /rest/v1/organisations         -> empty or error
