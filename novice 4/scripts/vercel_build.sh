@@ -50,11 +50,39 @@ echo "[vercel_build] pub get..."
 # the new front end can sit at / — which also lets the two carry different
 # cross-origin headers (see vercel.json): the app needs COEP require-corp for
 # SharedArrayBuffer, and that same header would block the site's webfonts.
+# ── Guard: nothing compiled may live in web/ ─────────────────────────────
+# web/ is Flutter's SOURCE directory and its contents are copied verbatim
+# over the compiled output. A main.dart.js left there — ours was from 26
+# June — silently replaces the bundle dart2js just produced, so every Dart
+# change is discarded while the build still reports success. Production ran
+# that stale bundle for months: the removed participant gate was still live
+# because the code removing it never shipped.
+for stale in main.dart.js main.dart.js.map flutter.js flutter_bootstrap.js \
+             flutter_service_worker.js version.json canvaskit assets; do
+  if [[ -e "web/$stale" ]]; then
+    echo "[vercel_build] removing stale build artifact web/$stale"
+    rm -rf "web/$stale"
+  fi
+done
+
 echo "[vercel_build] Building release web under /app/ ..."
 "$FLUTTER" build web \
   --release \
   --no-tree-shake-icons \
   --base-href /app/
+
+# ── Assert the bundle is actually ours ───────────────────────────────────
+# A sentinel that exists only in current source. If it is missing, the build
+# output is not what we just compiled, and shipping it would quietly restore
+# whatever the stale bundle contained. Fail loudly instead.
+SENTINEL='novice_device_id_v1'
+if ! grep -qF "$SENTINEL" build/web/main.dart.js 2>/dev/null; then
+  echo "[vercel_build] ✗ build/web/main.dart.js does not contain '$SENTINEL'."
+  echo "[vercel_build]   The compiled bundle is stale or was overwritten."
+  echo "[vercel_build]   Check for compiled files committed under web/."
+  exit 1
+fi
+echo "[vercel_build] bundle sentinel OK"
 
 echo "[vercel_build] Flutter build complete."
 

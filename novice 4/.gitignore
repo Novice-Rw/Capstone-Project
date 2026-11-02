@@ -113,3 +113,15 @@ _ARCHIVE/
 novice_v2/node_modules/
 website/node_modules/
 website/dist/
+
+# Compiled Flutter output must never sit in web/ — it is the SOURCE directory
+# and Flutter copies it verbatim over the freshly compiled bundle, silently
+# shipping stale code while reporting success.
+web/main.dart.js
+web/main.dart.js.map
+web/flutter.js
+web/flutter_bootstrap.js
+web/flutter_service_worker.js
+web/version.json
+web/canvaskit/
+web/assets/
