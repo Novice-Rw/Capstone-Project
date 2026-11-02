@@ -62,11 +62,15 @@ export default function AppShell({ children }: { children: ReactNode }) {
         )}
 
         <nav className="app-nav">
-          {/* Everyone can train, including staff — a trainer who cannot do
-              the thing they assess is not a trainer. */}
-          <NavLink to="/hub" className={({ isActive }) => (isActive ? "is-active" : "")}>
-            Training
-          </NavLink>
+          {/* Training is for trainees. A trainer's own attempts would sit in
+              the same evidence an employer reads about the people they
+              assess, so staff do not get the tab and app_can_train refuses
+              them regardless. */}
+          {role === "trainee" && (
+            <NavLink to="/hub" className={({ isActive }) => (isActive ? "is-active" : "")}>
+              Training
+            </NavLink>
+          )}
           {(role === "owner" || role === "trainer") && (
             <NavLink to="/team" className={({ isActive }) => (isActive ? "is-active" : "")}>
               Team

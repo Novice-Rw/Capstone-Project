@@ -139,7 +139,7 @@ export default function TeamDashboard() {
 
       <OrgCourses org={org} canManage={canManage} onChange={load} />
 
-      <OrgInsights orgId={org.id} />
+      <OrgInsights orgId={org.id} orgName={org.name} />
 
       {canManage && <InviteForm orgId={org.id} inviterRole={activeOrg!.role} onDone={load} />}
 

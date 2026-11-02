@@ -5,9 +5,28 @@ import { useAuth } from "../lib/auth"
 import { defaultRouteFor } from "../lib/routes"
 
 type Mode = "signin" | "signup"
+type Channel = "email" | "phone"
+
+/**
+ * Rwanda dials +250, and people write their number half a dozen ways.
+ * Supabase wants E.164 with no plus, so normalise before sending rather
+ * than rejecting someone for typing 0788 like they always do.
+ */
+function toE164(raw: string): string | null {
+  const digits = raw.replace(/[^\d+]/g, "").replace(/^\+/, "")
+  if (!digits) return null
+  if (digits.startsWith("250")) return digits
+  if (digits.startsWith("0")) return "250" + digits.slice(1)
+  if (digits.length === 9) return "250" + digits
+  return digits
+}
 
 export default function SignIn({ initialMode = "signin" }: { initialMode?: Mode }) {
   const [mode, setMode] = useState<Mode>(initialMode)
+  const [channel, setChannel] = useState<Channel>("email")
+  const [phone, setPhone] = useState("")
+  const [otp, setOtp] = useState("")
+  const [otpSent, setOtpSent] = useState(false)
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [fullName, setFullName] = useState("")
@@ -30,6 +49,52 @@ export default function SignIn({ initialMode = "signin" }: { initialMode?: Mode 
       ? nextParam
       : null
   const next = explicitNext ?? "/hub"
+
+  async function submitPhone(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+
+    const e164 = toE164(phone)
+    if (!e164) {
+      setBusy(false)
+      return setError("Enter your phone number.")
+    }
+
+    if (!otpSent) {
+      // One flow for both modes: an SMS code either finds the account or
+      // creates it. There is no password to invent, which on a phone is the
+      // difference between signing up and giving up.
+      const { error } = await supabase.auth.signInWithOtp({
+        phone: e164,
+        options: { shouldCreateUser: true, data: { full_name: fullName } },
+      })
+      setBusy(false)
+      if (error) return setError(error.message)
+      setOtpSent(true)
+      return
+    }
+
+    const { error } = await supabase.auth.verifyOtp({
+      phone: e164,
+      token: otp.trim(),
+      type: "sms",
+    })
+    if (error) {
+      setBusy(false)
+      return setError(error.message)
+    }
+    const ctx = await refresh()
+    setBusy(false)
+    navigate(
+      explicitNext ??
+        defaultRouteFor({
+          isPlatformAdmin: ctx.isPlatformAdmin,
+          role: ctx.workspaces[0]?.role ?? null,
+        }),
+      { replace: true },
+    )
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -116,6 +181,77 @@ export default function SignIn({ initialMode = "signin" }: { initialMode?: Mode 
         </p>
       )}
 
+      <div className="channel-switch" role="tablist" aria-label="Sign-in method">
+        {(["email", "phone"] as Channel[]).map((c) => (
+          <button
+            key={c}
+            role="tab"
+            type="button"
+            aria-selected={channel === c}
+            className={channel === c ? "channel-switch__tab is-active" : "channel-switch__tab"}
+            onClick={() => {
+              setChannel(c)
+              setError(null)
+              setOtpSent(false)
+            }}
+          >
+            {c === "email" ? "Email" : "Phone"}
+          </button>
+        ))}
+      </div>
+
+      {channel === "phone" ? (
+        <form className="auth-form" onSubmit={submitPhone}>
+          {signup && !otpSent && (
+            <div className="auth-field">
+              <label htmlFor="p-name">Full name</label>
+              <input id="p-name" value={fullName} onChange={(e) => setFullName(e.target.value)} autoComplete="name" />
+            </div>
+          )}
+          <div className="auth-field">
+            <label htmlFor="p-phone">Phone number</label>
+            <input
+              id="p-phone"
+              type="tel"
+              inputMode="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="0788 123 456"
+              autoComplete="tel"
+              disabled={otpSent}
+              required
+            />
+            <span className="auth-hint">Rwandan numbers assume +250.</span>
+          </div>
+
+          {otpSent && (
+            <div className="auth-field">
+              <label htmlFor="p-otp">Code we texted you</label>
+              <input
+                id="p-otp"
+                inputMode="numeric"
+                value={otp}
+                onChange={(e) => setOtp(e.target.value)}
+                autoComplete="one-time-code"
+                required
+              />
+              <span className="auth-hint">
+                Not arrived?{" "}
+                <button type="button" className="auth-link" onClick={() => { setOtpSent(false); setOtp("") }}>
+                  Send again
+                </button>
+              </span>
+            </div>
+          )}
+
+          {error && <p className="auth-error" role="alert">{error}</p>}
+
+          <button className="button button--light auth-submit" type="submit" disabled={busy}>
+            {busy ? "Working…" : otpSent ? "Confirm code" : "Text me a code"}
+            <span aria-hidden="true">→</span>
+          </button>
+        </form>
+      ) : (
       <form className="auth-form" onSubmit={submit}>
         {signup && (
           <div className="auth-field">
@@ -165,6 +301,7 @@ export default function SignIn({ initialMode = "signin" }: { initialMode?: Mode 
           <span aria-hidden="true">→</span>
         </button>
       </form>
+      )}
 
       {/* Said here because it is the last point before an account exists, and
           an employer seeing your scores is not something to discover later.

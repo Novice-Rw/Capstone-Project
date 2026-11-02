@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react"
 import { supabase } from "../lib/supabase"
+import { DivergingBars, LineChart, RankedBars } from "./Charts"
+import { buildReport } from "./insightsReport"
 
 type Insights = {
   sessions: number
@@ -19,7 +21,7 @@ function humanise(label: string) {
   return label.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase())
 }
 
-export default function OrgInsights({ orgId }: { orgId: string }) {
+export default function OrgInsights({ orgId, orgName }: { orgId: string; orgName: string }) {
   const [data, setData] = useState<Insights | null>(null)
   const [days, setDays] = useState(90)
   const [loading, setLoading] = useState(true)
@@ -55,6 +57,13 @@ export default function OrgInsights({ orgId }: { orgId: string }) {
           </p>
         </div>
         <div className="ap-actions">
+          <button
+            className="auth-link"
+            disabled={!data || data.sessions === 0}
+            onClick={() => data && buildReport({ data, days, orgName, humanise })}
+          >
+            Download report
+          </button>
           {[30, 90, 365].map((d) => (
             <button
               key={d}
@@ -87,51 +96,39 @@ export default function OrgInsights({ orgId }: { orgId: string }) {
           <div className="insight-cols">
             <div>
               <h3 className="ap-h2">Competence spread</h3>
-              {[
-                ["Strong (80+)", data.bands.strong, "ok"],
-                ["Adequate (60–79)", data.bands.adequate, ""],
-                ["Weak (under 60)", data.bands.weak, "warn"],
-              ].map(([label, n, tone]) => (
-                <Bar key={label as string} label={label as string} value={n as number} of={total} tone={tone as string} />
-              ))}
+              <p className="ap-muted">Where this organisation's sessions land.</p>
+              <DivergingBars
+                total={total}
+                bands={[
+                  { label: "Strong (80+)", value: data.bands.strong, tone: "good" },
+                  { label: "Adequate (60–79)", value: data.bands.adequate, tone: "mid" },
+                  { label: "Weak (under 60)", value: data.bands.weak, tone: "bad" },
+                ]}
+              />
             </div>
 
             <div>
               <h3 className="ap-h2">What the model flags most</h3>
-              {data.faults.length === 0 ? (
-                <p className="ap-muted">No faults recorded.</p>
-              ) : (
-                data.faults.map((f) => (
-                  <Bar
-                    key={f.label}
-                    label={humanise(f.label)}
-                    value={Math.round(f.mean_rate * 100)}
-                    of={100}
-                    suffix="% of frames"
-                    tone="warn"
-                  />
-                ))
-              )}
               <p className="ap-muted">
-                The share of each session the classifier spent in that state —
+                The share of a session the classifier spent in each state —
                 what to teach next, rather than who to mark down.
               </p>
+              <RankedBars
+                unit="%"
+                points={data.faults.map((f) => ({
+                  label: humanise(f.label),
+                  value: Math.round(f.mean_rate * 100),
+                }))}
+              />
             </div>
           </div>
 
           {data.weekly.length > 0 && (
             <div className="ap-section">
               <h3 className="ap-h2">Sessions per week</h3>
-              <div className="spark">
-                {data.weekly.map((w) => (
-                  <div
-                    key={w.week}
-                    className="spark__bar"
-                    style={{ height: `${Math.max(4, (w.sessions / peak) * 100)}%` }}
-                    title={`${w.week}: ${w.sessions}`}
-                  />
-                ))}
-              </div>
+              <LineChart
+                points={data.weekly.map((w) => ({ label: w.week, value: w.sessions }))}
+              />
             </div>
           )}
 
@@ -166,17 +163,3 @@ function Stat({ label, value }: { label: string; value: string }) {
   )
 }
 
-function Bar({ label, value, of, tone, suffix }: { label: string; value: number; of: number; tone?: string; suffix?: string }) {
-  const pct = Math.round((value / Math.max(of, 1)) * 100)
-  return (
-    <div className="bar">
-      <div className="bar__head">
-        <span>{label}</span>
-        <span className="ap-sub" style={{ marginTop: 0 }}>{suffix ? `${value}${suffix}` : `${value} · ${pct}%`}</span>
-      </div>
-      <div className="bar__track">
-        <div className={tone ? `bar__fill bar__fill--${tone}` : "bar__fill"} style={{ width: `${pct}%` }} />
-      </div>
-    </div>
-  )
-}

@@ -92,6 +92,13 @@ export default function TraineeHub() {
     <AppShell>
       <h1 className="app-h1">Your training</h1>
 
+      {activeOrg && activeOrg.role !== "trainee" && (
+        <Panel tone="info" title="You are staff in this organisation">
+          Training is recorded against trainees. You can see the catalogue
+          here, and everything your people have proved is on the Team screen.
+        </Panel>
+      )}
+
       {workspaces.length === 0 && (
         <Panel tone="warn" title="You are not part of an organisation yet">
           Novice training is released by an organisation — an employer, a
@@ -191,6 +198,8 @@ function CourseCard({ course }: { course: ReleasedCourse }) {
       ? "Your organisation has not released this course yet."
       : !gate
         ? "Checking…"
+        : !gate.is_trainee
+          ? "Training is recorded for trainees. Your account is staff here, so sessions you ran would sit in the same evidence as the people you assess."
         : !gate.email_verified
           ? "Confirm your email address first."
           : !gate.member

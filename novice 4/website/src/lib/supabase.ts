@@ -90,6 +90,8 @@ export type TrainingSession = {
  * UI can name the one that failed instead of showing a locked door.
  */
 export type TrainingGate = {
+  /** Staff do not train; see app_can_train. */
+  is_trainee: boolean
   email_verified: boolean
   member: boolean
   org_entitled: boolean

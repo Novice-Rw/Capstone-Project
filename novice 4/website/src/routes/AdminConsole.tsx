@@ -4,6 +4,7 @@ import { supabase } from "../lib/supabase"
 import { useAuth } from "../lib/auth"
 import AppShell from "./AppShell"
 import CourseAdmin from "./CourseAdmin"
+import AdminPeople from "./AdminPeople"
 
 type Overview = {
   organisations: number
@@ -93,6 +94,8 @@ export default function AdminConsole() {
       {error && <p className="auth-error">{error}</p>}
 
       <CourseAdmin />
+
+      <AdminPeople />
 
       <section className="ap-section">
         <h2 className="ap-h2">Organisations</h2>
