@@ -113,13 +113,36 @@ echo "[vercel_build] Building website..."
 export VITE_SUPABASE_URL="$SUPABASE_URL"
 export VITE_SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
 
+# Corepack picks up "packageManager" from website/package.json, so the build
+# image's bundled pnpm does not decide whether our lockfileVersion 9 file is
+# readable. If that fails for any reason we still want a site, so the install
+# degrades rather than failing the whole deployment:
+#   frozen pnpm  ->  unfrozen pnpm  ->  npm
+# Only the first guarantees the exact dependency set, so it is tried first and
+# the fallbacks are announced loudly in the log.
 corepack enable >/dev/null 2>&1 || true
+
 pushd website >/dev/null
+  installed=0
   if command -v pnpm >/dev/null 2>&1; then
-    pnpm install --frozen-lockfile
+    echo "[vercel_build] pnpm $(pnpm --version 2>/dev/null || echo '?')"
+    if pnpm install --frozen-lockfile; then
+      installed=1
+    else
+      echo "[vercel_build] ⚠ frozen install failed — retrying without the lockfile"
+      if pnpm install --no-frozen-lockfile; then
+        installed=1
+      fi
+    fi
+  fi
+  if [[ "$installed" -eq 0 ]]; then
+    echo "[vercel_build] ⚠ falling back to npm"
+    npm install --no-audit --no-fund
+  fi
+
+  if command -v pnpm >/dev/null 2>&1 && [[ -d node_modules/.pnpm ]]; then
     pnpm build
   else
-    npm install --no-audit --no-fund
     npm run build
   fi
 popd >/dev/null
