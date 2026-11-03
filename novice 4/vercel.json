@@ -15,6 +15,24 @@
   ],
   "headers": [
     {
+      "source": "/app/(index\\.html|main\\.dart\\.js|flutter\\.js|flutter_bootstrap\\.js|flutter_pose_bridge\\.js|flutter_inference_bridge\\.js|version\\.json)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/app/(canvaskit|assets)/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
       "source": "/app/(.*)",
       "headers": [
         {

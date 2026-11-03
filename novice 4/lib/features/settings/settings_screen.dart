@@ -57,11 +57,33 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
 
-          // ── Language ──────────────────────────────────────
-          const _SectionHeader('Language'),
+          // ── Coaching ──────────────────────────────────────
+          const _SectionHeader('Coaching'),
+          _SettingTile(
+            title: 'Compression metronome',
+            subtitle: session.metronomeOn
+                ? 'On — ${session.metronomeBpm} beats per minute'
+                : 'A beat to compress to, at the target rate',
+            trailing: Switch(
+              value: session.metronomeOn,
+              activeColor: AppTheme.accent,
+              onChanged: (on) => ref
+                  .read(liveSessionProvider.notifier)
+                  .toggleMetronome(on: on),
+            ),
+          ),
           _SettingTile(
             title: 'Coaching language',
-            subtitle: session.language == 'en' ? 'English' : 'Kinyarwanda (Ikinyarwanda)',
+            // Says plainly whether the chosen language has a voice. The old
+            // screen offered Kinyarwanda as an equal option and then spoke
+            // Kinyarwanda words with an English voice, so a trainee had no
+            // way to tell a missing voice from a broken one.
+            subtitle: session.language == 'en'
+                ? 'English — spoken and on screen'
+                : session.voiceAvailable
+                    ? 'Kinyarwanda (Ikinyarwanda) — spoken and on screen'
+                    : 'Kinyarwanda (Ikinyarwanda) — on screen only on this '
+                        'device',
             trailing: DropdownButton<String>(
               value: session.language,
               dropdownColor: AppTheme.card,

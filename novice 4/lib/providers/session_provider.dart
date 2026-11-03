@@ -20,6 +20,8 @@ import '../services/feedback_engine.dart';
 import '../services/platform/inference_service_web.dart';
 import '../services/platform/storage_service.dart';
 import '../services/platform/telemetry_service.dart';
+import '../core/coaching/coaching_cues.dart';
+import '../services/metronome_service.dart';
 import '../services/tts_service.dart';
 
 /// Immutable snapshot of an in-progress (or not-yet-started) training
@@ -42,6 +44,10 @@ class LiveSessionState {
     this.smoothedFrame,
     this.handPlacement,
     this.taskAccuracies = const {},
+    this.phaseFaults = const {},
+    this.voiceAvailable = true,
+    this.metronomeOn = false,
+    this.metronomeBpm = 110,
     this.elapsed = Duration.zero,
   });
 
@@ -87,6 +93,27 @@ class LiveSessionState {
   /// show a running readout during the session.
   final Map<String, double> taskAccuracies;
 
+  /// How many assessed frames carried a fault in each movement of the
+  /// technique, keyed by CoachingPhase.name.
+  ///
+  /// This is the session's answer to "which part of this did I get wrong",
+  /// which the three task accuracies could never give: they report how often
+  /// the model called rate/depth/recoil correct, not where a trainee's
+  /// attention should go next. Hand placement and posture have no model task
+  /// at all and were invisible in the results until now. Also what finally
+  /// fills SessionModel.errorRates — it was shipping as an empty map, so the
+  /// error_rates column the organisation insights read has been null for
+  /// every session ever recorded.
+  final Map<String, int> phaseFaults;
+
+  /// False when the selected language has no voice available — Kinyarwanda
+  /// with no clips loaded. The training UI says so rather than leaving a
+  /// trainee waiting for coaching that is never coming.
+  final bool voiceAvailable;
+
+  final bool metronomeOn;
+  final int metronomeBpm;
+
   final Duration elapsed;
 
   String get elapsedFormatted {
@@ -111,6 +138,10 @@ class LiveSessionState {
     LandmarkFrame? smoothedFrame,
     HandPlacementResult? handPlacement,
     Map<String, double>? taskAccuracies,
+    Map<String, int>? phaseFaults,
+    bool? voiceAvailable,
+    bool? metronomeOn,
+    int? metronomeBpm,
     Duration? elapsed,
   }) {
     return LiveSessionState(
@@ -129,6 +160,10 @@ class LiveSessionState {
       smoothedFrame: smoothedFrame ?? this.smoothedFrame,
       handPlacement: handPlacement ?? this.handPlacement,
       taskAccuracies: taskAccuracies ?? this.taskAccuracies,
+      phaseFaults: phaseFaults ?? this.phaseFaults,
+      voiceAvailable: voiceAvailable ?? this.voiceAvailable,
+      metronomeOn: metronomeOn ?? this.metronomeOn,
+      metronomeBpm: metronomeBpm ?? this.metronomeBpm,
       elapsed: elapsed ?? this.elapsed,
     );
   }
@@ -144,12 +179,14 @@ class LiveSessionNotifier extends StateNotifier<LiveSessionState> {
   LiveSessionNotifier() : super(const LiveSessionState()) {
     _feedback = FeedbackEngine();
     _tts = getIt<TtsService>();
+    _metronome = getIt<MetronomeService>();
     _storage = getIt<StorageService>();
     _telemetry = getIt<TelemetryService>();
   }
 
   late final FeedbackEngine _feedback;
   late final TtsService _tts;
+  late final MetronomeService _metronome;
   late final StorageService _storage;
   late final TelemetryService _telemetry;
 
@@ -159,6 +196,12 @@ class LiveSessionNotifier extends StateNotifier<LiveSessionState> {
   final List<double> _bpmHistory = [];
   final List<double> _depthHistory = [];
   final List<LandmarkFrame> _frameBuffer = [];
+
+  /// Assessed frames carrying a fault, per CoachingPhase.name. Counted
+  /// off the cue the FeedbackEngine chose for the frame, so it reflects
+  /// exactly what the trainee was told, not a second parallel judgement
+  /// that could disagree with the coaching they actually heard.
+  final Map<String, int> _phaseFaults = {};
 
   int _assessedFrameCount = 0;
   int _activeFrameCount = 0;      // model-uptime counter (renamed meaning, see modelUptimeFraction)
@@ -321,6 +364,7 @@ class LiveSessionNotifier extends StateNotifier<LiveSessionState> {
     _taskConfidences['rate'] = 0.0;
     _taskConfidences['depth'] = 0.0;
     _taskConfidences['recoil'] = 0.0;
+    _phaseFaults.clear();
     _assessedFrameCount = 0;
     _activeFrameCount = 0;
     _compressionMotionFrameCount = 0;
@@ -368,7 +412,36 @@ class LiveSessionNotifier extends StateNotifier<LiveSessionState> {
 
   void setLanguage(String lang) {
     _tts.setLanguage(lang);
-    state = state.copyWith(language: lang);
+    // Clips for the new language are still being fetched at this point, so
+    // voiceAvailable is re-read on the next assessed frame too (see
+    // onFrame). Reporting it here as well means the settings screen reflects
+    // the choice immediately rather than only once a session is running.
+    state = state.copyWith(
+      language: lang,
+      voiceAvailable: _tts.voiceAvailable,
+    );
+  }
+
+  /// The metronome runs independently of the spoken coach: it is the one
+  /// cue that needs no language, and a trainee who has turned the voice off
+  /// still benefits from a tempo to compress to.
+  void toggleMetronome({bool? on, int? bpm}) {
+    final want = on ?? !state.metronomeOn;
+    if (want) {
+      final started = _metronome.start(bpm: bpm ?? state.metronomeBpm);
+      state = state.copyWith(
+        metronomeOn: started,
+        metronomeBpm: _metronome.bpm,
+      );
+    } else {
+      _metronome.stop();
+      state = state.copyWith(metronomeOn: false);
+    }
+  }
+
+  void setMetronomeBpm(int bpm) {
+    _metronome.setBpm(bpm);
+    state = state.copyWith(metronomeBpm: bpm);
   }
 
   /// Called once per assessed pose frame from the camera/web pose loop.
@@ -465,6 +538,14 @@ class LiveSessionNotifier extends StateNotifier<LiveSessionState> {
     _assessedFrameCount++;
     if (!inference.isSimulated) _activeFrameCount++;
 
+    // A 'good' frame is not a fault, and a 'system' cue (scoring,
+    // reconnecting) is the coach talking about itself — neither belongs
+    // in a breakdown of the trainee's technique.
+    final phase = cueFor(prompt.key).phase;
+    if (phase != CoachingPhase.system) {
+      _phaseFaults.update(phase.name, (n) => n + 1, ifAbsent: () => 1);
+    }
+
     // RATE_CLASSES/DEPTH_CLASSES have no "no compression" option
     // (['Correct','Too_Fast','Too_Slow'] / ['Correct','Too_Deep','Too_Shallow']),
     // so a static/idle frame is out-of-distribution input the model was
@@ -541,6 +622,7 @@ class LiveSessionNotifier extends StateNotifier<LiveSessionState> {
       modelAvailable: state.modelAvailable ||
           inference.topClassLabel != 'model_unavailable',
       taskAccuracies: liveTaskAccuracies,
+      phaseFaults: Map.of(_phaseFaults),
     );
 
     if (_feedback.shouldSpeak(prompt)) _tts.speakKey(prompt.key);
@@ -750,7 +832,17 @@ class LiveSessionNotifier extends StateNotifier<LiveSessionState> {
       meanDepthCm: _mean(_depthHistory),
       cprFraction: state.cprFraction,
       qualityScore: _computeQualityScore(rateAcc, depthAcc, recoilAcc, meanBpm),
-      errorRates: const {},
+      // Was `const {}` since the field was added, so the error_rates
+      // column that organisation insights read has been empty for every
+      // session on record. Fraction of assessed frames faulting in each
+      // movement — comparable across sessions of different lengths,
+      // which a raw count would not be.
+      errorRates: _assessedFrameCount == 0
+          ? const {}
+          : {
+              for (final e in _phaseFaults.entries)
+                e.key: e.value / _assessedFrameCount,
+            },
       rateAccuracy: rateAcc,
       depthAccuracy: depthAcc,
       recoilAccuracy: recoilAcc,

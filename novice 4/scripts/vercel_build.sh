@@ -66,8 +66,15 @@ for stale in main.dart.js main.dart.js.map flutter.js flutter_bootstrap.js \
 done
 
 echo "[vercel_build] Building release web under /app/ ..."
+# --pwa-strategy=none: the generated service worker cached main.dart.js and
+# went on serving it after later deploys, so returning visitors ran a stale
+# bundle indefinitely while the origin served the current one. Pose inference
+# is a hosted call, so the app has no useful offline mode to cache for.
+# web/index.html carries a kill switch that evicts workers already installed
+# in people's browsers.
 "$FLUTTER" build web \
   --release \
+  --pwa-strategy=none \
   --no-tree-shake-icons \
   --base-href /app/
 
@@ -83,6 +90,26 @@ if ! grep -qF "$SENTINEL" build/web/main.dart.js 2>/dev/null; then
   exit 1
 fi
 echo "[vercel_build] bundle sentinel OK"
+
+# ── Remove the service-worker registration ───────────────────────────────
+# --pwa-strategy=none above does not do this on Flutter 3.29.3 — the
+# generated flutter_bootstrap.js still registers a worker. See the script
+# header for why that worker had to go.
+python3 scripts/strip_service_worker.py build/web
+
+# ── Assert the coaching clips shipped ────────────────────────────────────
+# web/audio/ is source, copied over the compiled output like the rest of
+# web/. Kinyarwanda has no synthesis fallback, so a missing clip set is a
+# language silently unavailable rather than a degraded one.
+for lang in en rw; do
+  count=$(ls build/web/audio/$lang/*.mp3 2>/dev/null | wc -l | tr -d ' ')
+  if [[ "$count" -lt 21 ]]; then
+    echo "[vercel_build] ✗ build/web/audio/$lang has $count clips, expected 21."
+    echo "[vercel_build]   Run: python3 tools/prebake_cues.py --lang $lang"
+    exit 1
+  fi
+  echo "[vercel_build] $lang coaching clips OK ($count)"
+done
 
 echo "[vercel_build] Flutter build complete."
 

@@ -25,6 +25,7 @@ import '../../core/router/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../providers/session_provider.dart';
 import '../../core/di/injection.dart';
+import '../../services/metronome_service.dart';
 import '../../services/platform/pose_service_interface.dart';
 import '../../widgets/bpm_indicator.dart';
 import '../../widgets/compression_gauge.dart';
@@ -191,6 +192,9 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen> {
   Future<void> _onStartStop() async {
     final session = ref.read(liveSessionProvider);
     if (session.isActive) {
+      // The metronome does not belong to the session, but leaving it
+      // clicking on the results screen would.
+      ref.read(liveSessionProvider.notifier).toggleMetronome(on: false);
       final id = await ref.read(liveSessionProvider.notifier).stopSession();
       if (mounted && id != null) {
         context.pushReplacement('/results/$id');
@@ -208,6 +212,7 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen> {
   void dispose() {
     _poseReadyPoller?.cancel();
     _webPoseTimer?.cancel();
+    getIt<MetronomeService>().stop();
     if (!kIsWeb) _camera?.stopImageStream();
     _camera?.dispose();
     super.dispose();
@@ -348,8 +353,21 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen> {
                   icon: Icons.timer_outlined,
                 ),
                 const SizedBox(width: 12),
+                // The metronome is the one coaching aid that needs no
+                // language, and the thing a trainee can act on while the
+                // compression is still happening rather than after it.
+                _HudButton(
+                  icon: session.metronomeOn
+                      ? Icons.graphic_eq_rounded
+                      : Icons.music_note_outlined,
+                  active: session.metronomeOn,
+                  onTap: () =>
+                      ref.read(liveSessionProvider.notifier).toggleMetronome(),
+                ),
+                const SizedBox(width: 12),
                 _HudButton(
                   label: session.language.toUpperCase(),
+                  active: session.language != 'en',
                   onTap: () {
                     final next = session.language == 'en' ? 'rw' : 'en';
                     ref.read(liveSessionProvider.notifier).setLanguage(next);
@@ -392,7 +410,50 @@ class _TrainingScreenState extends ConsumerState<TrainingScreen> {
               bottom: 120,
               left: 24,
               right: 24,
-              child: FeedbackBanner(prompt: session.currentPrompt!),
+              child: FeedbackBanner(
+                prompt: session.currentPrompt!,
+                language: session.language,
+              ),
+            ),
+
+          // ── No voice for this language ───────────────────
+          // Kinyarwanda is clip-only: no browser ships an rw voice, so if
+          // the clips have not loaded there is nothing to speak with. The
+          // old build said nothing and read the Kinyarwanda text aloud in
+          // an American English accent, which a trainee could not follow
+          // and could not diagnose. On-screen coaching still works.
+          if (!session.voiceAvailable)
+            Positioned(
+              bottom: session.currentPrompt != null ? 190 : 110,
+              left: 24,
+              right: 24,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.72),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                      color: AppTheme.accentAmber.withValues(alpha: 0.5)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.volume_off_rounded,
+                        size: 16, color: AppTheme.accentAmber),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Spoken coaching is unavailable in Kinyarwanda on '
+                        'this device. On-screen coaching still works.',
+                        style: TextStyle(
+                            color: AppTheme.textSecondaryDark,
+                            fontSize: 11,
+                            height: 1.35),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
 
           // ── Start / Stop ─────────────────────────────────
@@ -510,9 +571,20 @@ class _ScanFramePainter extends CustomPainter {
 }
 
 class _HudButton extends StatelessWidget {
-  const _HudButton({this.icon, this.label, required this.onTap});
+  const _HudButton({
+    this.icon,
+    this.label,
+    this.active = false,
+    required this.onTap,
+  });
   final IconData? icon;
   final String? label;
+
+  /// Draws the button as on. The HUD buttons are over a live camera feed,
+  /// so a toggle whose state is only implied by its glyph is unreadable
+  /// against a bright or busy background — the metronome needs to be
+  /// obviously on or obviously off at a glance, mid-compression.
+  final bool active;
   final VoidCallback onTap;
 
   @override
@@ -523,16 +595,20 @@ class _HudButton extends StatelessWidget {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: Colors.black.withOpacity(0.5),
+          color: active
+              ? AppTheme.accent.withValues(alpha: 0.9)
+              : Colors.black.withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: AppTheme.borderDark),
+          border: Border.all(
+              color: active ? AppTheme.accent : AppTheme.borderDark),
         ),
         child: Center(
           child: icon != null
-              ? Icon(icon, color: Colors.white, size: 18)
+              ? Icon(icon,
+                  color: active ? Colors.black : Colors.white, size: 18)
               : Text(label ?? '',
-                  style: const TextStyle(
-                      color: Colors.white,
+                  style: TextStyle(
+                      color: active ? Colors.black : Colors.white,
                       fontSize: 11,
                       fontWeight: FontWeight.w700)),
         ),

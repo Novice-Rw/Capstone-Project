@@ -84,58 +84,6 @@ class AppConstants {
   /// Set to match the motion range implied by normToPhysicalCmScale above.
   static const double fallbackTorsoHeightCm = 8.0;
 
-  // ── TTS prompts — English ────────────────────────────────
-  // Prompts are phrased as short, specific, actionable live cues (what to
-  // change, not a restatement of the rule) rather than a textbook checklist
-  // read aloud — a person mid-compression needs something quick. Kept short
-  // enough to speak in well under voiceCoachingCooldownMs.
-  static const Map<String, String> promptsEn = {
-    'start':            'Hands on the center of the chest. Begin compressions.',
-    'good':             'Good rhythm — keep that up.',
-    'bent_elbows':      'Lock your elbows. Push straight down from your shoulders.',
-    // Covers all hand-placement failure modes (too high/low/left/right,
-    // or hands spread apart) with one instruction — see FeedbackEngine.
-    'hand_placement':   'Place your hands together at the center of the chest.',
-    'hand_too_high':    'A little lower — center of the chest.',
-    'hand_too_low':     'A little higher — center of the chest.',
-    'too_shallow':      'Push harder. Go deeper, about five centimeters.',
-    'too_shallow_severe':'Much too shallow. Push hard, five to six centimeters.',
-    'too_deep':         'Ease off slightly — five to six centimeters is enough.',
-    'too_deep_severe':  'Way too deep. Ease off — five to six centimeters is enough.',
-    'rate_too_slow':    'Faster. Push to the beat.',
-    'rate_too_slow_severe':'Way too slow. Push hard and fast, now.',
-    'rate_too_fast':    'Ease back, you\'re rushing it.',
-    'rate_too_fast_severe':'Way too fast. Slow right down.',
-    'body_lean':        'Shoulders directly over your hands.',
-    'incomplete_decomp':'Allow full chest recoil. Let it come all the way back up.',
-    'not_compressing':  'Hands on the chest — start compressing now.',
-    'pause_detected':   'Don\'t stop. Keep compressions going.',
-  };
-
-  // ── TTS prompts — Kinyarwanda ────────────────────────────
-  /// TODO: Validate with native speaker before pilot study
-  static const Map<String, String> promptsRw = {
-    'start':            'Shyira intoki zo hagati y\'isaya.',
-    'good':             'Imirimo myiza — komeza.',
-    'bent_elbows':      'Gorora amaboko. Shira ingufu.',
-    // TODO: Validate with native speaker — placeholder for hand_placement.
-    'hand_placement':   'Shyira intoki hamwe hagati y\'igituza.',
-    'hand_too_high':    'Manura intoki. Hagati y\'isaya.',
-    'hand_too_low':     'Fungura intoki hejuru gato.',
-    'too_shallow':      'Kanda cyane. Gera kuri santimetero eshanu.',
-    'too_shallow_severe':'Kanda cyane cyane. Santimetero eshanu kugeza esheshatu.',
-    'too_deep':         'Fata neza. Kuri santimetero eshanu kugeza cyenda.',
-    'too_deep_severe':  'Urakanda cyane. Fata neza — santimetero eshanu kugeza esheshatu.',
-    'rate_too_slow':    'Yihutirire. Komeza intera.',
-    'rate_too_slow_severe':'Yihuta cyane. Kanda vuba kandi ukomeze.',
-    'rate_too_fast':    'Yigende buhoro gato.',
-    'rate_too_fast_severe':'Ugenda cyane. Gabanya umuvuduko byihuse.',
-    'body_lean':        'Sonera imbere. Shira umubiri wawe hejuru.',
-    'incomplete_decomp':'Rekura intoki neza hagati.',
-    'not_compressing':  'Shyira intoki ku isaya hanyuma ufate kanda.',
-    'pause_detected':   'Komeza. Ntugahagarike.',
-  };
-
   // ── CPR-Coach Error Class Labels (Wang et al., 2023) ────
   static const Map<int, String> errorClassLabels = {
     0: 'correct_compression',

@@ -3,6 +3,7 @@
 // Copyright (C) 2024 Jean Robert Gatwaza — African Leadership University
 
 import 'package:flutter/material.dart';
+import '../core/coaching/coaching_cues.dart';
 import '../core/theme/app_theme.dart';
 import '../core/constants/app_constants.dart';
 import '../models/session_model.dart';
@@ -122,9 +123,18 @@ class _GaugePainter extends CustomPainter {
 /// Translucent banner showing the current coaching prompt.
 /// Severity drives color: good=green, warning=amber, critical=red.
 class FeedbackBanner extends StatelessWidget {
-  const FeedbackBanner({super.key, required this.prompt});
+  const FeedbackBanner({
+    super.key,
+    required this.prompt,
+    this.language = 'en',
+  });
 
   final FeedbackPrompt prompt;
+
+  /// Which language the phase label is shown in. The cue sentence itself
+  /// stays as FeedbackEngine wrote it, because it carries live measured
+  /// values ("you're at 138 bpm") that a fixed translation cannot.
+  final String language;
 
   @override
   Widget build(BuildContext context) {
@@ -191,14 +201,32 @@ class FeedbackBanner extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              prompt.message,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                height: 1.3,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  language == 'rw'
+                      ? cueFor(prompt.key).phase.labelRw.toUpperCase()
+                      : cueFor(prompt.key).phase.label.toUpperCase(),
+                  style: TextStyle(
+                    color: iconColor,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  prompt.message,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    height: 1.3,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

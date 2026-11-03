@@ -2,12 +2,11 @@
 // GNU General Public License v3.0
 // Copyright (C) 2024 Jean Robert Gatwaza — African Leadership University
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/coaching/coaching_cues.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/di/injection.dart';
@@ -52,26 +51,6 @@ class _ResultsContent extends StatefulWidget {
 }
 
 class _ResultsContentState extends State<_ResultsContent> {
-  String? _selectedLabel;
-  final _noteController = TextEditingController();
-  bool _labelSaved = false;
-  bool _exporting = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _selectedLabel = widget.session.reviewLabel;
-    _noteController.text = widget.session.reviewNote ?? '';
-  }
-
-  @override
-  void dispose() {
-    _noteController.dispose();
-    super.dispose();
-  }
-
-
-
   @override
   Widget build(BuildContext context) {
     final duration =
@@ -156,11 +135,18 @@ class _ResultsContentState extends State<_ResultsContent> {
 
               const SizedBox(height: 32),
 
-
-
-              // ── Per-frame class distribution ─────────────────
-              if (widget.session.errorRates.isNotEmpty) ...[
-                _ErrorBreakdown(errorRates: widget.session.errorRates),
+              // ── What to fix, then where the time went ────────
+              if (widget.session.totalCompressions > 0 &&
+                  widget.session.errorRates.isNotEmpty) ...[
+                _NextThingCard(
+                  errorRates: widget.session.errorRates,
+                  language: widget.session.language,
+                ),
+                const SizedBox(height: 16),
+                _MovementBreakdown(
+                  errorRates: widget.session.errorRates,
+                  language: widget.session.language,
+                ),
                 const SizedBox(height: 32),
               ],
 
@@ -289,38 +275,37 @@ class _MetricGrid extends StatelessWidget {
 
 // ── Review panel ───────────────────────────────────────────────────────────────
 
-class _ErrorBreakdown extends StatelessWidget {
-  const _ErrorBreakdown({required this.errorRates});
+
+/// Where the session went wrong, by movement.
+///
+/// WHAT THIS REPLACED:
+///   A card headed "Per-Frame Classification Breakdown — distribution of TCN
+///   classifications across session frames", keyed on the model's internal
+///   class names. Two problems. It was written for whoever was evaluating
+///   the model, not for the person who had just done CPR; and it read
+///   SessionModel.errorRates, which the session recorder has always written
+///   as an empty map — so the card never rendered at all. Nobody noticed,
+///   because nobody it was written for was reading it.
+///
+///   The session now attributes every fault to the movement it belongs to
+///   (CoachingPhase), counted off the cue the trainee actually heard. Hand
+///   placement and posture appear here for the first time: the model has no
+///   task for either, so the three task accuracies could never show them,
+///   and placement is the correction an instructor gives first.
+class _MovementBreakdown extends StatelessWidget {
+  const _MovementBreakdown({required this.errorRates, required this.language});
+
+  /// CoachingPhase.name → fraction of assessed frames faulting there.
   final Map<String, double> errorRates;
-
-  static const Map<String, String> _displayNames = {
-    'Correct':      'Correct technique',
-    'Too_Fast':     'Rate too fast',
-    'Too_Slow':     'Rate too slow',
-    'Too_Shallow':  'Depth too shallow',
-    'Too_Deep':     'Depth too deep',
-    'Incomplete':   'Incomplete recoil',
-    // Legacy labels kept for backwards compat with old sessions
-    'correct_compression': 'Correct technique',
-    'rate_too_fast': 'Rate too fast',
-    'rate_too_slow': 'Rate too slow',
-    'too_shallow':   'Depth too shallow',
-    'too_deep':      'Depth too deep',
-    'bent_elbows':   'Bent elbows',
-  };
-
-  String _label(String key) => _displayNames[key] ?? key.replaceAll('_', ' ');
-
-  bool _isCorrect(String key) =>
-      key == 'Correct' || key == 'correct_compression';
+  final String language;
 
   @override
   Widget build(BuildContext context) {
-    final sorted = errorRates.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
+    final rows = _orderedPhases(errorRates);
+    if (rows.isEmpty) return const SizedBox.shrink();
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: AppTheme.card,
         borderRadius: BorderRadius.circular(12),
@@ -329,32 +314,61 @@ class _ErrorBreakdown extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Per-Frame Classification Breakdown',
+          Text('WHERE THE TIME WENT',
               style: Theme.of(context).textTheme.labelSmall),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
-            'Distribution of TCN classifications across session frames.',
+            'Share of the session each part of your technique needed '
+            'correcting. Lower is better.',
             style: Theme.of(context)
                 .textTheme
                 .bodySmall
-                ?.copyWith(color: AppTheme.textSecondary, fontSize: 11),
+                ?.copyWith(color: AppTheme.textSecondary, height: 1.4),
           ),
-          const SizedBox(height: 16),
-          ...sorted
-              .where((e) => e.value >= 0.01)
-              .map((e) => Padding(
-                    padding: const EdgeInsets.only(top: 10),
-                    child: _BreakdownRow(
-                      label: _label(e.key),
-                      fraction: e.value,
-                      color: _isCorrect(e.key)
-                          ? AppTheme.accent
-                          : AppTheme.accentWarn,
-                    ),
-                  )),
+          const SizedBox(height: 18),
+          for (final row in rows)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: _BreakdownRow(
+                label: language == 'rw' ? row.phase.labelRw : row.phase.label,
+                fraction: row.fraction,
+                // Setup is time before compressions began, not a fault in
+                // how they were performed. Colouring it like an error would
+                // tell someone who took three seconds to kneel down that
+                // they did something wrong.
+                color: row.phase == CoachingPhase.setup
+                    ? AppTheme.textSecondary
+                    : _severityColor(row.fraction),
+              ),
+            ),
         ],
       ),
     );
+  }
+
+  /// Phases in the order a rescuer performs them, not by size.
+  ///
+  /// Sorting by magnitude would put the worst first, which reads as a
+  /// ranking of blame. Technique order is how it gets taught and how it has
+  /// to be fixed: placement before depth, because depth measured off
+  /// badly-placed hands is not a depth reading at all.
+  static List<_PhaseRow> _orderedPhases(Map<String, double> rates) {
+    final rows = <_PhaseRow>[];
+    for (final phase in CoachingPhase.values) {
+      if (phase == CoachingPhase.system) continue;
+      final value = rates[phase.name];
+      // Below 1% of frames is noise from a single transient frame, not
+      // something to put in front of someone as a finding.
+      if (value == null || value < 0.01) continue;
+      rows.add(_PhaseRow(phase, value));
+    }
+    return rows;
+  }
+
+  static Color _severityColor(double fraction) {
+    if (fraction >= 0.35) return AppTheme.accentWarn;
+    if (fraction >= 0.12) return AppTheme.accentAmber;
+    return AppTheme.accent;
   }
 }
 
@@ -378,8 +392,8 @@ class _BreakdownRow extends StatelessWidget {
           children: [
             Expanded(
               child: Text(label,
-                  style: const TextStyle(
-                      color: Colors.white,
+                  style: TextStyle(
+                      color: AppTheme.textPrimary,
                       fontSize: 13,
                       fontWeight: FontWeight.w600)),
             ),
@@ -396,12 +410,111 @@ class _BreakdownRow extends StatelessWidget {
           child: LinearProgressIndicator(
             value: pct / 100,
             minHeight: 6,
-            backgroundColor: Colors.white.withOpacity(0.08),
+            backgroundColor: AppTheme.borderMid,
             valueColor: AlwaysStoppedAnimation<Color>(color),
           ),
         ),
       ],
     );
+  }
+}
+
+class _PhaseRow {
+  const _PhaseRow(this.phase, this.fraction);
+  final CoachingPhase phase;
+  final double fraction;
+}
+
+/// The one thing to work on next, in a sentence.
+///
+/// A score on its own is not actionable — 61 out of 100 does not tell anyone
+/// what to do differently. The largest non-setup fault share is the single
+/// most useful sentence this screen can open with, and it is the same
+/// judgement the live coach was making, so the two cannot contradict each
+/// other.
+class _NextThingCard extends StatelessWidget {
+  const _NextThingCard({required this.errorRates, required this.language});
+
+  final Map<String, double> errorRates;
+  final String language;
+
+  static const Map<CoachingPhase, String> _advice = {
+    CoachingPhase.placement:
+        'Both palms stacked at the centre of the chest, on the lower half of '
+        'the breastbone, before you push at all.',
+    CoachingPhase.posture:
+        'Elbows locked and shoulders stacked straight over your hands. Hinge '
+        'from the hips, not the arms — arms tire in under a minute.',
+    CoachingPhase.depth:
+        'Five to six centimetres, every compression. Shallow compressions '
+        'move almost no blood.',
+    CoachingPhase.recoil:
+        'Come all the way off between compressions without lifting your '
+        'hands. Leaning on the chest stops it refilling.',
+    CoachingPhase.tempo:
+        'A hundred to a hundred and twenty a minute. Turn the metronome on '
+        'and match it.',
+    CoachingPhase.continuity:
+        'Once you start, keep going. Every pause drops the pressure you '
+        'built back to nothing.',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final worst = _worst();
+    if (worst == null) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppTheme.accent.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppTheme.accent.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('WORK ON THIS NEXT',
+              style: Theme.of(context).textTheme.labelSmall),
+          const SizedBox(height: 8),
+          Text(
+            language == 'rw' ? worst.phase.labelRw : worst.phase.label,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _advice[worst.phase] ?? '',
+            style: Theme.of(context)
+                .textTheme
+                .bodyMedium
+                ?.copyWith(height: 1.55),
+          ),
+        ],
+      ),
+    );
+  }
+
+  _PhaseRow? _worst() {
+    _PhaseRow? worst;
+    for (final entry in errorRates.entries) {
+      final phase = CoachingPhase.values
+          .where((p) => p.name == entry.key)
+          .firstOrNull;
+      // Setup is excluded: "you took a moment to start" is never the most
+      // useful thing to tell someone about their compressions.
+      if (phase == null ||
+          phase == CoachingPhase.setup ||
+          phase == CoachingPhase.system) {
+        continue;
+      }
+      if (entry.value < 0.05) continue;
+      if (worst == null || entry.value > worst.fraction) {
+        worst = _PhaseRow(phase, entry.value);
+      }
+    }
+    return worst;
   }
 }
 
@@ -462,7 +575,7 @@ class _ScoreCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppTheme.card,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

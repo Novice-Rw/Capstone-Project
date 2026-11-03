@@ -2,6 +2,39 @@
 <html lang="en">
 <head>
 <base href="$FLUTTER_BASE_HREF">
+
+<!-- ── Service-worker kill switch ─────────────────────────────────────────
+     Flutter's generated service worker cached main.dart.js and kept serving
+     it after every later deploy: returning visitors ran a months-old bundle
+     with the old palette and the old logo while the origin served the
+     current one. The app needs the network anyway (pose inference is a
+     hosted call), so offline caching bought nothing and cost exactly this.
+     The build now ships --pwa-strategy=none, but a worker already installed
+     in someone's browser outlives that change and has to be evicted from
+     the page. Unregister it, drop its caches, reload once. The
+     sessionStorage flag makes the reload un-loopable: if eviction somehow
+     fails we run on whatever we have rather than reloading forever. -->
+<script>
+(function () {
+  if (!('serviceWorker' in navigator)) return;
+  var FLAG = 'novice_sw_evicted_v1';
+  try { if (sessionStorage.getItem(FLAG)) return; } catch (e) { return; }
+
+  navigator.serviceWorker.getRegistrations().then(function (regs) {
+    if (!regs.length) { try { sessionStorage.setItem(FLAG, '1'); } catch (e) {} return; }
+    return Promise.all(regs.map(function (r) { return r.unregister(); }))
+      .then(function () {
+        return (window.caches && caches.keys().then(function (keys) {
+          return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+        })) || null;
+      })
+      .then(function () {
+        try { sessionStorage.setItem(FLAG, '1'); } catch (e) {}
+        location.reload();
+      });
+  }).catch(function () {});
+})();
+</script>
 <meta charset="UTF-8"/>
 <meta content="IE=Edge" http-equiv="X-UA-Compatible">
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
@@ -1860,10 +1893,10 @@ window.addEventListener('popstate', function () {
 <!-- ── Flutter loading indicator (behind the overlay, shown after CTA) ── -->
 <div id="flutter-loading" style="position:fixed;inset:0;background:var(--loader-bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;z-index:1;pointer-events:none;">
   <div style="width:64px;height:64px;border-radius:16px;background:var(--card);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;">
-    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#00A876" stroke-width="2.5" stroke-linecap="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#3FA535" stroke-width="2.5" stroke-linecap="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
   </div>
   <div style="width:120px;height:2px;background:var(--border);border-radius:2px;overflow:hidden;">
-    <div style="height:100%;background:#00A876;border-radius:2px;animation:nvload 1.4s ease-in-out infinite;"></div>
+    <div style="height:100%;background:var(--mint);border-radius:2px;animation:nvload 1.4s ease-in-out infinite;"></div>
   </div>
   <style>@keyframes nvload{0%{width:0;margin-left:0}50%{width:60%;margin-left:20%}100%{width:0;margin-left:100%}}</style>
 </div>
@@ -1872,6 +1905,8 @@ window.addEventListener('popstate', function () {
 <script src="flutter_bootstrap.js" defer></script>
 <!-- MediaPipe pose bridge -->
 <script type="module" src="flutter_pose_bridge.js"></script>
+<!-- Compression metronome (Web Audio clock — see the file header) -->
+<script src="flutter_metronome.js" defer></script>
 
 <!-- First-frame: hide loader, consume any pending CTA route -->
 <script>
