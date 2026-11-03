@@ -173,9 +173,15 @@ flutter test test/unit/feedback_engine_test.dart
 ## 7. Production build (manual, without Vercel)
 
 ```bash
-flutter build web --release --no-tree-shake-icons
-cd build/web && python3 -m http.server 8080
-# open http://localhost:8080
+flutter build web --release --pwa-strategy=none --no-tree-shake-icons \
+  --base-href /app/
+python3 scripts/strip_service_worker.py build/web
+
+# The bundle is built for /app/, so it has to be SERVED there or every
+# relative URL in it 404s.
+mkdir -p /tmp/novice-serve && ln -sfn "$PWD/build/web" /tmp/novice-serve/app
+(cd /tmp/novice-serve && python3 -m http.server 8099)
+# open http://127.0.0.1:8099/app/
 ```
 
 Without injected config, Supabase-backed features are disabled but CPR
