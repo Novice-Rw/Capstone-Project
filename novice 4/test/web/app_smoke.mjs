@@ -132,6 +132,12 @@ async function go(path) {
   return false
 }
 
+// One throwaway navigation first. Against a deployment, the very first load
+// pays for a cold CDN edge and a cold browser cache at once, which can exceed
+// go()'s window and fail the first test for a reason that has nothing to do
+// with the build.
+await go("/index.html")
+
 await test("the shell loads and hands off to the Flutter loader", async () => {
   must(await go("/index.html"), "document never left readyState loading")
   must(await ev("typeof window._flutter === 'object'"),
