@@ -125,3 +125,13 @@ web/flutter_service_worker.js
 web/version.json
 web/canvaskit/
 web/assets/
+
+# Build output must never be committed. A compiled bundle that gets into
+# the repo can be copied over a fresh one at build time and ship stale code
+# while the build still reports success — which is what happened with
+# web/main.dart.js, undetected for months.
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+website/dist/
