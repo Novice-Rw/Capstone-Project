@@ -74,8 +74,12 @@ ws.onmessage = (e) => {
       exceptions.push(d)
     }
   }
+  if (m.method === "Page.domContentEventFired") domContent.forEach((r) => r())
+  if (m.method === "Page.domContentEventFired") domContent.length = 0
   if (m.id && pending.has(m.id)) { pending.get(m.id)(m.result); pending.delete(m.id) }
 }
+/** Resolvers waiting on the next DOMContentLoaded. */
+const domContent = []
 const send = (method, params = {}) => {
   const i = ++id
   ws.send(JSON.stringify({ id: i, method, params }))
@@ -124,19 +128,24 @@ const must = (cond, msg) => { if (!cond) throw new Error(msg) }
  *  `flutter test`.
  */
 async function go(path) {
+  // Waits on the CDP DOMContentLoaded event for the INCOMING document.
+  //
+  // Polling document.readyState instead reads whatever document is current
+  // when the poll lands, and right after Page.navigate that is still the
+  // outgoing one — which is already 'complete', so go() returned immediately
+  // and every assertion ran against the previous page. That failed only on
+  // the second navigation in a session, so it looked like flakiness in the
+  // deployment rather than a bug in the harness.
+  //
+  // Deliberately NOT the load event: that waits on CanvasKit and the Dart
+  // bundle, which is what the blocked URLs above are avoiding. DOMContentLoaded
+  // is fired after deferred scripts execute, which is exactly the point the
+  // shell's bridges are in place.
+  const fired = new Promise((r) => domContent.push(r))
+  const timeout = new Promise((r) => setTimeout(() => r("timeout"), 30000))
   await send("Page.navigate", { url: BASE + path })
-  for (let i = 0; i < 160; i++) {
-    if (await ev("document.readyState !== 'loading'")) return true
-    await sleep(150)
-  }
-  return false
+  return (await Promise.race([fired, timeout])) !== "timeout"
 }
-
-// One throwaway navigation first. Against a deployment, the very first load
-// pays for a cold CDN edge and a cold browser cache at once, which can exceed
-// go()'s window and fail the first test for a reason that has nothing to do
-// with the build.
-await go("/index.html")
 
 await test("the shell loads and hands off to the Flutter loader", async () => {
   must(await go("/index.html"), "document never left readyState loading")
