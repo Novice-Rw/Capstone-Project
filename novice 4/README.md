@@ -63,30 +63,35 @@ The site needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in
 ## Build
 
 ```bash
-bash scripts/vercel_build.sh    # what Vercel runs
+bash scripts/serve_local.sh      # build both halves, serve them like production
+bash scripts/vercel_build.sh     # exactly what Vercel runs
 ```
 
-By hand, none of these flags are optional:
+`serve_local.sh` is the one to use for local testing: production is two apps on
+one origin, and serving either alone gives you an app that half works in ways
+that look like bugs. The Flutter bundle on its own boots and then navigates to
+`/hub`, which is a React route, so it 404s; and neither half alone has the SPA
+fallback that keeps a deep link working on reload.
+
+Building it by hand, the flags come in matched sets. `--base-href` decides
+where the bundle must be **served** — the production pair is `/app/`:
 
 ```bash
 flutter build web --release --pwa-strategy=none --no-tree-shake-icons --base-href /app/
 python3 scripts/strip_service_worker.py build/web
 ```
 
-`--base-href /app/` means the bundle must also be **served** under `/app/` or
-every relative URL in it 404s:
+Omitting `--base-href` and serving at the root is also consistent, and fine for
+looking at one screen. **`strip_service_worker.py` is not optional either way.**
+`--pwa-strategy=none` does not actually remove the registration on Flutter
+3.29.3, and a worker installed on `localhost` caches `main.dart.js` and serves
+it back after later builds — the same trap that had production on a months-old
+bundle. If you have already hit it, in DevTools: Application → Service Workers
+→ Unregister, then Storage → Clear site data.
 
-```bash
-mkdir -p /tmp/novice-serve && ln -sfn "$PWD/build/web" /tmp/novice-serve/app
-(cd /tmp/novice-serve && python3 -m http.server 8099)   # → /app/
-```
-
-Two guards worth knowing before you fight them: the build asserts a sentinel
-string, because Flutter copies `web/` over the compiled output *after* dart2js
-and a stale `main.dart.js` there silently replaced the bundle for months; and
-the service-worker registration is stripped, because the generated worker
-cached `main.dart.js` and kept serving it past every later deploy.
-`--pwa-strategy=none` does not remove it on 3.29.3. Detail in
+The build also asserts a sentinel string, because Flutter copies `web/` over
+the compiled output *after* dart2js runs and a stale `main.dart.js` left there
+silently replaced the bundle for months. Detail in
 [`docs/architecture.md`](docs/architecture.md).
 
 ## Tests
@@ -94,7 +99,7 @@ cached `main.dart.js` and kept serving it past every later deploy.
 ```bash
 flutter analyze                                              # 0 errors
 flutter test test/unit                                       # 54
-node test/web/app_smoke.mjs                                  # 8, needs the server above
+BASE=http://127.0.0.1:8080/app node test/web/app_smoke.mjs   # 8, needs serve_local.sh
 BASE=https://novice-lyart.vercel.app/app node test/web/app_smoke.mjs
 cd website && pnpm smoke                                     # 22
 ```

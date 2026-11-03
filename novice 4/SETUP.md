@@ -173,15 +173,20 @@ flutter test test/unit/feedback_engine_test.dart
 ## 7. Production build (manual, without Vercel)
 
 ```bash
+bash scripts/serve_local.sh    # builds both halves and serves them like production
+```
+
+Serving only the Flutter bundle gives you an app that boots and then navigates
+to `/hub` — a React route — so it 404s. `serve_local.sh` lays both out at the
+paths they expect and applies the same rewrites as `vercel.json`.
+
+To do it by hand, `--base-href` and the serve path are a matched pair, and
+`strip_service_worker.py` is required either way (see the README):
+
+```bash
 flutter build web --release --pwa-strategy=none --no-tree-shake-icons \
   --base-href /app/
 python3 scripts/strip_service_worker.py build/web
-
-# The bundle is built for /app/, so it has to be SERVED there or every
-# relative URL in it 404s.
-mkdir -p /tmp/novice-serve && ln -sfn "$PWD/build/web" /tmp/novice-serve/app
-(cd /tmp/novice-serve && python3 -m http.server 8099)
-# open http://127.0.0.1:8099/app/
 ```
 
 Without injected config, Supabase-backed features are disabled but CPR
