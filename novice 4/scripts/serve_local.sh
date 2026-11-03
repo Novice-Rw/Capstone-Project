@@ -92,8 +92,49 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if not str(args[1] if len(args) > 1 else "").startswith("2"):
             super().log_message(fmt, *args)
 
-socketserver.TCPServer.allow_reuse_address = True
-with socketserver.TCPServer(("127.0.0.1", PORT),
-                            functools.partial(Handler, directory=ROOT)) as httpd:
+# ── Refuse to start if something already has the port ────────────────────
+#
+# This bound 127.0.0.1:8080 while an earlier `python3 -m http.server 8080`
+# held *:8080 on IPv6. Different addresses, so both binds succeeded and
+# neither complained — but Chrome resolves `localhost` to ::1 first, so the
+# browser got the OLD server while curl on 127.0.0.1 got this one. The old
+# server was serving a bundle rebuilt for --base-href /app/ from its root, so
+# every asset 404'd and the app sat on its loading screen forever, while every
+# check from the terminal passed.
+#
+# Checking first, and binding dual-stack rather than one family, makes that
+# state impossible to reach again.
+import socket
+probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+probe.settimeout(0.4)
+taken = probe.connect_ex(("127.0.0.1", PORT)) == 0
+probe.close()
+if not taken:
+    probe6 = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+    probe6.settimeout(0.4)
+    taken = probe6.connect_ex(("::1", PORT, 0, 0)) == 0
+    probe6.close()
+if taken:
+    raise SystemExit(
+        f"[serve_local] port {PORT} is already serving something.\n"
+        f"[serve_local] Two servers on one port is worse than none: the browser\n"
+        f"[serve_local] and your terminal can reach different ones.\n"
+        f"[serve_local]   lsof -nP -iTCP:{PORT} -sTCP:LISTEN     # find it\n"
+        f"[serve_local]   PORT={PORT + 1} bash scripts/serve_local.sh  # or use another port"
+    )
+
+
+class Server(socketserver.TCPServer):
+    # Dual-stack, so one listener answers both ::1 and 127.0.0.1 and the two
+    # can never diverge.
+    address_family = socket.AF_INET6
+    allow_reuse_address = True
+
+    def server_bind(self):
+        self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        super().server_bind()
+
+
+with Server(("::", PORT), functools.partial(Handler, directory=ROOT)) as httpd:
     httpd.serve_forever()
 PY

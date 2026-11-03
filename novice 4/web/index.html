@@ -1893,7 +1893,7 @@ window.addEventListener('popstate', function () {
 <!-- ── Flutter loading indicator (behind the overlay, shown after CTA) ── -->
 <div id="flutter-loading" style="position:fixed;inset:0;background:var(--loader-bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;z-index:1;pointer-events:none;">
   <div style="width:64px;height:64px;border-radius:16px;background:var(--card);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;">
-    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#3FA535" stroke-width="2.5" stroke-linecap="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+    <span style="display:block;width:32px;height:32px;background:var(--mint);-webkit-mask:url('brand/novice-mark.png') center / contain no-repeat;mask:url('brand/novice-mark.png') center / contain no-repeat;"></span>
   </div>
   <div style="width:120px;height:2px;background:var(--border);border-radius:2px;overflow:hidden;">
     <div style="height:100%;background:var(--mint);border-radius:2px;animation:nvload 1.4s ease-in-out infinite;"></div>
