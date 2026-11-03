@@ -39,7 +39,7 @@
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
   /* Light palette — matches AppTheme.light() in the Flutter app */
-  --bg:       #F7F8F6;
+  --bg:       #F4F2ED;  /* --paper, matching the site and AppTheme.bgLight */
   --surface:  #FFFFFF;
   --card:     #FFFFFF;
   --border:   #E3E6E2;
@@ -62,7 +62,7 @@
   --stage-dot:     rgba(255,255,255,0.15);
 
   /* Flutter accents */
-  --mint:    #00A876;  /* primary CTA — "go/good" (deepened for light-mode contrast) */
+  --mint:    #3FA535;  /* --green, the single platform accent */
   --coral:   #FF4D6D;  /* warn/error */
   --amber:   #FFC947;  /* caution/rate */
 
@@ -83,7 +83,7 @@
 
   /* Chrome that changes between themes (nav bar, back button, loader) */
   --nav-bg:        rgba(255,255,255,0.88);
-  --loader-bg:     #F7F8F6;
+  --loader-bg:     #F4F2ED;
   --toggle-bg:     var(--card);
   --toggle-border: var(--border);
   --toggle-icon:   var(--text-primary);
@@ -104,7 +104,7 @@ html[data-theme="dark"]{
   --text-secondary: #9AA4A8;
   --text-muted:     rgba(255,255,255,0.35);
 
-  --mint:  #00A876;
+  --mint:  #3FA535;
   --coral: #FF4D6D;
   --amber: #FFC947;
 

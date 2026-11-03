@@ -70,34 +70,7 @@ class _ResultsContentState extends State<_ResultsContent> {
     super.dispose();
   }
 
-  Future<void> _saveLabel() async {
-    if (_selectedLabel == null) return;
-    await getIt<StorageService>().labelSession(
-      widget.session.id,
-      label: _selectedLabel!,
-      note: _noteController.text.trim().isEmpty
-          ? null
-          : _noteController.text.trim(),
-    );
-    setState(() => _labelSaved = true);
-  }
 
-  Future<void> _exportFrames() async {
-    setState(() => _exporting = true);
-    try {
-      final ndjson = await getIt<StorageService>().exportFramesNdjson();
-      if (kIsWeb) {
-        await Clipboard.setData(ClipboardData(text: ndjson));
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Frame data copied to clipboard')),
-          );
-        }
-      }
-    } finally {
-      if (mounted) setState(() => _exporting = false);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -134,7 +107,10 @@ class _ResultsContentState extends State<_ResultsContent> {
               const SizedBox(height: 28),
 
               // ── Quality score ────────────────────────────────
-              _ScoreCard(score: widget.session.qualityScore),
+              if (widget.session.totalCompressions == 0)
+                const _NothingRecordedCard()
+              else
+                _ScoreCard(score: widget.session.qualityScore),
 
               const SizedBox(height: 24),
 
@@ -167,10 +143,10 @@ class _ResultsContentState extends State<_ResultsContent> {
                     value: '${(widget.session.cprFraction * 100).round()}%',
                   ),
                   _MetricTile(
-                    label: 'MODEL',
+                    label: 'COACHING',
                     value: widget.session.modelWasAvailable
-                        ? 'TCN'
-                        : 'Unavailable',
+                        ? 'Live'
+                        : 'Offline',
                     valueColor: widget.session.modelWasAvailable
                         ? AppTheme.accent
                         : AppTheme.accentWarn,
@@ -180,25 +156,7 @@ class _ResultsContentState extends State<_ResultsContent> {
 
               const SizedBox(height: 32),
 
-              // ── Per-task accuracy chart ───────────────────────
-              if (widget.session.modelWasAvailable) ...[
-                Text('Technique Breakdown',
-                    style: Theme.of(context).textTheme.labelSmall),
-                const SizedBox(height: 12),
-                _TaskAccuracyChart(
-                  rate: widget.session.rateAccuracy,
-                  depth: widget.session.depthAccuracy,
-                  recoil: widget.session.recoilAccuracy,
-                  recoilConfidence: widget.session.taskConfidences['recoil'],
-                ),
-                const SizedBox(height: 32),
-              ],
 
-              // ── TCN Research Metrics ──────────────────
-              if (widget.session.modelWasAvailable) ...[
-                _ResearchMetricsPanel(session: widget.session),
-                const SizedBox(height: 32),
-              ],
 
               // ── Per-frame class distribution ─────────────────
               if (widget.session.errorRates.isNotEmpty) ...[
@@ -206,24 +164,6 @@ class _ResultsContentState extends State<_ResultsContent> {
                 const SizedBox(height: 32),
               ],
 
-              // ── Researcher review panel ──────────────────────
-              if (widget.session.rawFrames.isNotEmpty ||
-                  widget.session.reviewLabel != null) ...[
-                _ReviewPanel(
-                  frameCount: widget.session.rawFrames.length,
-                  selectedLabel: _selectedLabel,
-                  noteController: _noteController,
-                  labelSaved: _labelSaved,
-                  exporting: _exporting,
-                  onLabelChanged: (v) => setState(() {
-                    _selectedLabel = v;
-                    _labelSaved = false;
-                  }),
-                  onSave: _saveLabel,
-                  onExport: _exportFrames,
-                ),
-                const SizedBox(height: 24),
-              ],
 
               // ── Actions ──────────────────────────────────────
               SizedBox(
@@ -319,216 +259,6 @@ class _ResultsContentState extends State<_ResultsContent> {
 // recomputed per-session — the fixed test-set numbers are shown in the
 // baseline box below instead.
 
-class _ResearchMetricsPanel extends StatelessWidget {
-  const _ResearchMetricsPanel({required this.session});
-  final SessionModel session;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.card,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.accent.withOpacity(0.3)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.analytics_outlined, size: 16, color: AppTheme.accent),
-              const SizedBox(width: 8),
-              Text(
-                'Per-Task Accuracy (Live Session)',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: AppTheme.accent,
-                    ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Accuracy is computed live from this session — the model '
-            'classified each frame and we tally Correct vs not. '
-            'Precision/Recall/F1/AUC require ground-truth labels and are '
-            'only available from the offline test-set evaluation below.',
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(color: AppTheme.textSecondary, fontSize: 11),
-          ),
-          const SizedBox(height: 16),
-
-          // Column headers
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              children: [
-                const SizedBox(width: 90),
-                ..._metricHeaders(context),
-              ],
-            ),
-          ),
-
-          Divider(color: AppTheme.border, height: 1),
-          const SizedBox(height: 8),
-
-          // Rate task row
-          _TaskMetricRow(
-            taskName: 'Rate',
-            icon: Icons.speed_rounded,
-            accuracy: session.rateAccuracy,
-          ),
-          const SizedBox(height: 8),
-
-          // Depth task row
-          _TaskMetricRow(
-            taskName: 'Depth',
-            icon: Icons.arrow_downward_rounded,
-            accuracy: session.depthAccuracy,
-          ),
-          const SizedBox(height: 8),
-
-          // Recoil task row
-          _TaskMetricRow(
-            taskName: 'Recoil',
-            icon: Icons.arrow_upward_rounded,
-            accuracy: session.recoilAccuracy,
-          ),
-
-          const SizedBox(height: 12),
-          Divider(color: AppTheme.border, height: 1),
-          const SizedBox(height: 10),
-
-          // Model test-set baseline reference
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: AppTheme.bg,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.info_outline_rounded,
-                        size: 13, color: AppTheme.textSecondary),
-                    const SizedBox(width: 6),
-                    Text(
-                      'TCN test-set baseline (offline evaluation)',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: AppTheme.textSecondary,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                          ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Rate:   F1=91.7%  Prec=93.8%  Rec=90.9%  AUC=98.3%\n'
-                  'Depth:  F1=98.3%  Prec=98.3%  Rec=98.3%  AUC=99.3%\n'
-                  'Recoil: F1=88.5%  Prec=89.2%  Rec=88.4%  AUC=95.9%\n'
-                  'Mean F1=92.8%  ·  Mean Prec=93.8%  ·  Mean Rec=92.5%',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppTheme.textSecondary,
-                        fontSize: 10,
-                        height: 1.6,
-                        fontFamily: 'Courier New',
-                      ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  List<Widget> _metricHeaders(BuildContext context) {
-    return [
-      Expanded(
-        child: Text(
-          'Accuracy',
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: AppTheme.textSecondary,
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-              ),
-        ),
-      ),
-    ];
-  }
-}
-
-class _TaskMetricRow extends StatelessWidget {
-  const _TaskMetricRow({
-    required this.taskName,
-    required this.icon,
-    required this.accuracy,
-  });
-
-  final String taskName;
-  final IconData icon;
-  final double accuracy;
-
-  Color _color(double v) {
-    if (v >= 0.80) return AppTheme.accent;
-    if (v >= 0.60) return AppTheme.accentAmber;
-    return AppTheme.accentWarn;
-  }
-
-  String _pct(double v) => '${(v * 100).round()}%';
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppTheme.bg,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppTheme.border),
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 90,
-            child: Row(
-              children: [
-                Icon(icon, size: 13, color: AppTheme.textSecondary),
-                const SizedBox(width: 5),
-                Text(
-                  taskName,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: Text(
-              _pct(accuracy),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: _color(accuracy),
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── 2-column grid ─────────────────────────────────────────────────────────────
-
 class _MetricGrid extends StatelessWidget {
   const _MetricGrid({required this.tiles});
   final List<Widget> tiles;
@@ -558,132 +288,6 @@ class _MetricGrid extends StatelessWidget {
 }
 
 // ── Review panel ───────────────────────────────────────────────────────────────
-
-class _ReviewPanel extends StatelessWidget {
-  const _ReviewPanel({
-    required this.frameCount,
-    required this.selectedLabel,
-    required this.noteController,
-    required this.labelSaved,
-    required this.exporting,
-    required this.onLabelChanged,
-    required this.onSave,
-    required this.onExport,
-  });
-
-  final int frameCount;
-  final String? selectedLabel;
-  final TextEditingController noteController;
-  final bool labelSaved;
-  final bool exporting;
-  final ValueChanged<String?> onLabelChanged;
-  final VoidCallback onSave;
-  final VoidCallback onExport;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppTheme.card,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.accentAmber.withOpacity(0.4)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.science_outlined, size: 16, color: AppTheme.accentAmber),
-              const SizedBox(width: 8),
-              Text(
-                'Researcher Review',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: AppTheme.accentAmber,
-                    ),
-              ),
-              const Spacer(),
-              if (frameCount > 0)
-                Text(
-                  '$frameCount frames',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: AppTheme.textSecondary),
-                ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Text('Quality label', style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            children: ['correct', 'partial', 'incorrect'].map((label) {
-              final selected = selectedLabel == label;
-              return ChoiceChip(
-                label: Text(label),
-                selected: selected,
-                onSelected: (_) => onLabelChanged(label),
-                selectedColor: AppTheme.accent.withOpacity(0.2),
-                labelStyle: TextStyle(
-                  color: selected ? AppTheme.accent : AppTheme.textSecondary,
-                  fontSize: 13,
-                ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: noteController,
-            maxLines: 2,
-            style: const TextStyle(fontSize: 13),
-            decoration: InputDecoration(
-              hintText: 'Reviewer note (optional)',
-              hintStyle: TextStyle(color: AppTheme.textSecondary, fontSize: 13),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: BorderSide(color: AppTheme.border),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: selectedLabel != null ? onSave : null,
-                  icon: Icon(
-                    labelSaved ? Icons.check_rounded : Icons.save_outlined,
-                    size: 16,
-                  ),
-                  label: Text(labelSaved ? 'Saved' : 'Save label'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: frameCount > 0 && !exporting ? onExport : null,
-                  icon: exporting
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.download_outlined, size: 16),
-                  label: Text(exporting ? 'Exporting…' : 'Export frames'),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Error / class breakdown ────────────────────────────────────────────────────
 
 class _ErrorBreakdown extends StatelessWidget {
   const _ErrorBreakdown({required this.errorRates});
@@ -802,6 +406,43 @@ class _BreakdownRow extends StatelessWidget {
 }
 
 // ── Score card ─────────────────────────────────────────────────────────────────
+
+/// Shown when the camera ran but nothing was compressed.
+///
+/// The old screen rendered a red 0 out of 100, which reads as "you did this
+/// badly" rather than "you did not do this". Most often the person framed
+/// themselves wrongly or stopped early, and both have an answer.
+class _NothingRecordedCard extends StatelessWidget {
+  const _NothingRecordedCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: AppTheme.card,
+        border: Border.all(color: AppTheme.borderMid),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('No compressions recorded',
+              style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          Text(
+            'The session ran but no chest compressions were detected, so '
+            'there is nothing to score. Stand back far enough that your '
+            'head, shoulders and hands are all in frame, then compress for '
+            'at least thirty seconds.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _ScoreCard extends StatelessWidget {
   const _ScoreCard({required this.score});
@@ -926,137 +567,3 @@ class _MetricTile extends StatelessWidget {
 // (hatched/dimmed bar + note) instead of being plotted with the same
 // visual certainty as rate/depth, reflecting the documented recoil-label
 // noise — see core/utils/landmark_math.dart.
-class _TaskAccuracyChart extends StatelessWidget {
-  const _TaskAccuracyChart({
-    required this.rate,
-    required this.depth,
-    required this.recoil,
-    this.recoilConfidence,
-  });
-
-  final double rate;
-  final double depth;
-  final double recoil;
-  final double? recoilConfidence;
-
-  static const double _lowConfidenceThreshold = 0.6;
-
-  @override
-  Widget build(BuildContext context) {
-    final recoilIsLowConfidence =
-        (recoilConfidence ?? 1.0) < _lowConfidenceThreshold;
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppTheme.card,
-        borderRadius: BorderRadius.circular(AppTheme.r),
-        border: Border.all(color: AppTheme.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _AccuracyBar(label: 'Rate', value: rate, color: AppTheme.aedBlue),
-          const SizedBox(height: 14),
-          _AccuracyBar(
-              label: 'Depth', value: depth, color: AppTheme.recoveryTeal),
-          const SizedBox(height: 14),
-          _AccuracyBar(
-            label: 'Recoil',
-            value: recoil,
-            color: AppTheme.chokingAmber,
-            dimmed: recoilIsLowConfidence,
-          ),
-          if (recoilIsLowConfidence) ...[
-            const SizedBox(height: 10),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.info_outline_rounded,
-                    size: 14, color: AppTheme.textSecondary),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'Recoil detection had lower confidence this session — treat this figure as indicative, not exact.',
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodyMedium
-                        ?.copyWith(fontSize: 11.5),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _AccuracyBar extends StatelessWidget {
-  const _AccuracyBar({
-    required this.label,
-    required this.value,
-    required this.color,
-    this.dimmed = false,
-  });
-
-  final String label;
-  final double value; // 0.0–1.0
-  final Color color;
-  final bool dimmed;
-
-  @override
-  Widget build(BuildContext context) {
-    final pct = (value * 100).clamp(0, 100).round();
-    final barColor = dimmed ? color.withOpacity(0.45) : color;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Text(label,
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium
-                    ?.copyWith(fontWeight: FontWeight.w600, fontSize: 13)),
-            const Spacer(),
-            Text('$pct%',
-                style: TextStyle(
-                    color: barColor, fontWeight: FontWeight.w700, fontSize: 13)),
-            if (dimmed) ...[
-              const SizedBox(width: 6),
-              Icon(Icons.help_outline_rounded,
-                  size: 13, color: AppTheme.textSecondary),
-            ],
-          ],
-        ),
-        const SizedBox(height: 6),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(6),
-          child: SizedBox(
-            height: 10,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                return Stack(
-                  children: [
-                    Container(color: AppTheme.border),
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 400),
-                      width: constraints.maxWidth * value.clamp(0.0, 1.0),
-                      decoration: BoxDecoration(
-                        color: barColor,
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}

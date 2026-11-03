@@ -12,7 +12,8 @@ class AppTheme {
   AppTheme._();
 
   // ── Brand palette (Flutter ↔ HTML parity) ──────────────
-  static const Color accent      = Color(0xFF00A876); // mint   — "go/good"  → --mint (deepened for light-mode contrast; still legible on the dark camera HUD)
+  // --green from the website. One green across the platform.
+  static const Color accent      = Color(0xFF3FA535);
   static const Color accentWarn  = Color(0xFFFF4D6D); // coral  — error       → --coral
   static const Color accentAmber = Color(0xFFFFC947); // amber  — caution     → --amber
 
@@ -100,13 +101,13 @@ class AppTheme {
   // needs its own contrast-appropriate values, not an inverted dark theme.
   // Brand/module accent colors are reused as-is so the two themes still
   // read as the same product.
-  static const Color bgLight          = Color(0xFFF7F8F6);
+  static const Color bgLight          = Color(0xFFF4F2ED); // --paper
   static const Color surfaceLight     = Color(0xFFFFFFFF);
   static const Color cardLight        = Color(0xFFFFFFFF);
-  static const Color borderLight      = Color(0xFFE3E6E2);
-  static const Color borderMidLight   = Color(0xFFD2D6D1);
-  static const Color textPrimaryLight   = Color(0xFF14181A);
-  static const Color textSecondaryLight = Color(0xFF5E6A66);
+  static const Color borderLight      = Color(0xFFE3E1DC);
+  static const Color borderMidLight   = Color(0xFFCFCCC5);
+  static const Color textPrimaryLight   = Color(0xFF0A0A0A); // --ink
+  static const Color textSecondaryLight = Color(0xFF6B6964);
 
 
   // ── Theme ───────────────────────────────────────────────

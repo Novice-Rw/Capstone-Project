@@ -532,7 +532,14 @@ class LiveSessionNotifier extends StateNotifier<LiveSessionState> {
       lastFrame: frame,
       smoothedFrame: smoothed,
       handPlacement: handPlacement,
-      modelAvailable: !inference.isSimulated,
+      // isSimulated is true for every fallback, including "the buffer is
+      // still filling" and "no compressions yet" — so a session where the
+      // user simply did not compress reported the model as unavailable,
+      // which was false and unfixable by the person reading it. Only
+      // 'model_unavailable' actually means unreachable, and reachability is
+      // sticky: once the API answered during a session, it was available.
+      modelAvailable: state.modelAvailable ||
+          inference.topClassLabel != 'model_unavailable',
       taskAccuracies: liveTaskAccuracies,
     );
 

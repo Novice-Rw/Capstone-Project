@@ -2,13 +2,20 @@
 // GNU General Public License v3.0
 // Copyright (C) 2024 Jean Robert Gatwaza — African Leadership University
 //
-// privacy_policy_screen.dart — General-audience Privacy Policy.
+// privacy_policy_screen.dart — the privacy policy every Novice user sees.
 //
-// This is distinct from ConsentScreen (features/research/consent_screen.dart),
-// which is the research-participant information sheet + consent capture flow
-// for the Group A/B pilot study. This screen applies to EVERY Novice user,
-// whether or not they are enrolled as a study participant, and is reachable
-// from Settings without going through Pilot Study enrolment.
+// Rewritten November 2026. The previous version described a research pilot:
+// enrolling as a participant, data held by a principal researcher and
+// supervisor, retention under ALU data-management policy, and an ethics
+// approval code. None of that is true of the product any more, and a policy
+// that describes the wrong processing is worse than none — it tells people
+// their data is handled by a university study when it is handled by a
+// company and read by their employer.
+//
+// What replaced it says the two things the old one never did: an
+// organisation that invited you sees your scores as soon as you record
+// them, and the lawful basis for that is the contract with that
+// organisation rather than your consent.
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -38,7 +45,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
             _label(context, 'PRIVACY POLICY — APPLIES TO ALL NOVICE USERS'),
             const SizedBox(height: 4),
             Text(
-              'Last updated: July 2026',
+              'Last updated: November 2026',
               style: Theme.of(context)
                   .textTheme
                   .bodyMedium
@@ -50,121 +57,117 @@ class PrivacyPolicyScreen extends StatelessWidget {
               context,
               Icons.info_outline_rounded,
               '1. What Novice Is',
-              'Novice is a browser-based CPR training aid that gives real-time '
-                  'feedback on compression technique using your device camera. '
+              'Novice is a browser-based first-aid training aid. It watches '
+                  'your technique through your device camera and scores it. '
                   'It is a training tool, not a clinical or diagnostic device, '
-                  'and is not a substitute for certified first-aid training or '
-                  'professional medical advice. In a real emergency, always call '
+                  'and it is not a substitute for certified first-aid training '
+                  'or professional medical advice. In a real emergency, call '
                   'official emergency services first.',
             ),
             _infoCard(
               context,
               Icons.videocam_off_outlined,
-              '2. What Data We Collect — and What We Never Record',
-              'During a coaching session, Novice runs MediaPipe pose detection '
-                  'entirely inside your browser. Only numeric body-landmark '
-                  'coordinates — never an image, video frame, or clip — are '
-                  'generated and used for technique classification. No video or '
-                  'image of you is ever recorded, stored, or transmitted during a '
-                  'standard coaching session, for any user. Session metrics '
-                  '(compression rate, depth, recoil, language preference) and, if '
-                  'you choose to enrol in the pilot study, consent-form responses '
-                  'are the only data ever stored.',
+              '2. The camera, and what leaves your device',
+              'Pose detection runs entirely inside your browser. Only numeric '
+                  'body-landmark coordinates — never an image, video frame or '
+                  'clip — are produced, and they are used to classify your '
+                  'technique. No video or image of you is ever recorded, '
+                  'stored or transmitted. What is kept is a summary of the '
+                  'session: how long you practised, your compression rate and '
+                  'depth, the score, and which faults the model observed.',
             ),
             _infoCard(
               context,
-              Icons.fact_check_outlined,
-              '3. Legal Basis for Processing',
-              'Data handling is governed by Rwanda\'s Law No. 058/2021 Relating '
-                  'to the Protection of Personal Data and Privacy, which requires '
-                  'clear and unambiguous consent for the collection, storage, and '
-                  'processing of personal data. Because Novice never captures '
-                  'video or images in standard use, the personal-data footprint is '
-                  'minimised by design rather than by later redaction.',
+              Icons.business_outlined,
+              '3. If an organisation invited you',
+              'Novice is sold to organisations — an employer, a training '
+                  'provider or a school — who invite the people they train. '
+                  'If you joined through one, the trainers and owners of that '
+                  'organisation can see your sessions and your scores, as '
+                  'soon as you record them. There is no separate approval '
+                  'step: being on their roster is what grants it, which is '
+                  'why this is stated when you sign up and again here.\n\n'
+                  'A session stays attached to the organisation you trained '
+                  'with. If you leave, they keep the record of what you '
+                  'proved while you were there, and you keep yours; they see '
+                  'nothing you do afterwards somewhere else.',
             ),
             _infoCard(
               context,
-              Icons.security_rounded,
-              '4. Data Security & Storage',
-              'Session data is stored in an access-controlled Supabase project '
-                  'rather than a general-purpose or undocumented store, '
-                  'consistent with the African Union Malabo Convention on Cyber '
-                  'Security and Personal Data Protection, which Rwanda has '
-                  'ratified. Access is restricted to the principal researcher and '
-                  'supervisor.',
+              Icons.gavel_outlined,
+              '4. Legal basis',
+              'Data handling is governed by Rwanda\'s Law No. 058/2021 '
+                  'relating to the protection of personal data and privacy. '
+                  'Where you practise on your own, the basis is your consent, '
+                  'given on the screen before the camera starts. Where an '
+                  'organisation has invited you, the basis is the contract '
+                  'between Novice and that organisation and its legitimate '
+                  'interest in knowing who on its staff can respond — not '
+                  'your consent, which is why you are told plainly rather '
+                  'than asked to agree.',
             ),
             _infoCard(
               context,
-              Icons.schedule_rounded,
-              '5. Data Retention',
-              'Session metrics are retained only for as long as needed for '
-                  'coaching-history display and, for pilot participants, study '
-                  'analysis, after which they are deleted in line with ALU data '
-                  'management policy. You may request earlier deletion at any '
-                  'time — see "Your Rights" below.',
+              Icons.lock_outline_rounded,
+              '5. Where it is stored, and who can reach it',
+              'Session summaries are stored in an access-controlled Supabase '
+                  'project, consistent with the African Union Malabo '
+                  'Convention on Cyber Security and Personal Data Protection, '
+                  'which Rwanda has ratified. Access is enforced by '
+                  'row-level security in the database rather than by the '
+                  'application: you can read your own sessions, the staff of '
+                  'an organisation can read sessions recorded under it, and '
+                  'Novice staff can reach records across organisations for '
+                  'support and billing. Nobody else can, including with the '
+                  'public key this site ships.',
+            ),
+            _infoCard(
+              context,
+              Icons.schedule_outlined,
+              '6. How long it is kept',
+              'Session summaries are kept while your account exists, because '
+                  'they are the record of what you can do and they expire on '
+                  'their own — a competence score ages rather than lasting '
+                  'forever. Delete your account and they go with it. You may '
+                  'ask for earlier deletion at any time.',
             ),
             _infoCard(
               context,
               Icons.exit_to_app_rounded,
-              '6. Your Rights',
-              'You may request access to, or deletion of, any data associated '
-                  'with your sessions at any time, without needing to give a '
-                  'reason. If you are a pilot-study participant, you may also '
-                  'withdraw from the study at any time without consequence; data '
-                  'collected before withdrawal will be deleted on request. To make '
-                  'a request, use the "Export session data" option in Settings or '
-                  'contact the developer directly.',
+              '7. Your rights',
+              'You may ask for a copy of, or the deletion of, any data '
+                  'associated with your sessions at any time, without giving '
+                  'a reason. Deleting data an organisation relies on may mean '
+                  'they can no longer show you were trained, so we will tell '
+                  'you what is affected before acting. Write to '
+                  'noviceafrica@gmail.com.',
             ),
             _infoCard(
               context,
               Icons.groups_outlined,
-              '7. Known Limitation — Model Fairness',
-              'The underlying pose-classification model was trained on a single, '
+              '8. A limitation worth knowing',
+              'The pose-classification model was trained on a single '
                   'lab-collected dataset without documented demographic '
-                  'diversity. This is disclosed here as a stated limitation, '
-                  'consistent with WHO and UNESCO AI-ethics guidance on '
-                  'inclusiveness and fairness: technique feedback has not yet '
-                  'been independently validated across skin tones and body '
-                  'types, and stratified evaluation is a planned next step before '
-                  'any field-readiness claim is made.',
+                  'diversity. Technique feedback has not been independently '
+                  'validated across skin tones and body types, and stratified '
+                  'evaluation is a planned next step. This is disclosed here, '
+                  'consistent with WHO and UNESCO guidance on AI fairness, '
+                  'because you are entitled to know what the thing scoring '
+                  'you has and has not been tested on.',
             ),
             _infoCard(
               context,
               Icons.description_outlined,
-              '8. Open-Source License',
+              '9. Open-source licence',
               'Novice is free software distributed under the GNU General '
                   'Public License v3.0. Source code is available at '
-                  'github.com/Gatwaza/Capstone-Project. This license governs '
-                  'use and redistribution of the code itself, separately from '
-                  'how your data is handled, which is covered by this policy.',
-            ),
-
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppTheme.card,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppTheme.border),
-              ),
-              child: Text(
-                'Pilot-study participants: enrolling through Settings → Pilot '
-                'Study → Participant Enrolment presents an additional, '
-                'study-specific Participant Information Sheet and consent form '
-                'covering the Group A/B study design. This policy applies '
-                'regardless of whether you enrol.',
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium
-                    ?.copyWith(fontSize: 11, height: 1.6),
-              ),
+                  'github.com/Gatwaza/Capstone-Project. The licence governs '
+                  'use and redistribution of the code, separately from how '
+                  'your data is handled, which is covered by this policy.',
             ),
             const SizedBox(height: 12),
             Text(
-              'Questions about this policy: Jean Robert Gatwaza — African '
-              'Leadership University. Ethical clearance for the associated '
-              'research pilot: ALU Research Ethics Committee, Approval Code '
-              'M26-BSE-040.',
+              'Questions about this policy: noviceafrica@gmail.com.',
               style: Theme.of(context)
                   .textTheme
                   .bodyMedium
