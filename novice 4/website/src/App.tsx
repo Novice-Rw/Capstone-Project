@@ -16,8 +16,11 @@ type IconName = "arrow" | "bleeding" | "choking" | "cpr" | "globe" | "phone" | "
 // In the order the page actually runs. Pricing used to sit above About in
 // the nav while appearing below it on the page, so the menu disagreed with
 // the scroll.
+// "Product" is deliberately not in here. It is the way INTO the product —
+// sign in, or register — not a scroll to a section describing it. Everything
+// below is a section on this page; Product is a route, so it renders
+// separately in each nav (see productHref).
 const navItems = [
-  ["Product", "product"],
   ["Training", "training"],
   ["About", "about"],
   ["Pricing", "pricing"],
@@ -186,9 +189,20 @@ function Logo({ inverted = false }: { inverted?: boolean }) {
 }
 
 export default function App() {
-  // Only to decide where the CTA points; the marketing page itself renders
+  // Only to decide where the CTAs point; the marketing page itself renders
   // identically signed in or out.
   const { user } = useAuth()
+
+  // Where "Product" and "Try Novice" go.
+  //
+  // Signed out, /signin offers both signing in and registering, and sends
+  // people on afterwards by role — so this is the register-or-login door and
+  // the route into a session at the same time.
+  //
+  // Signed in, /go resolves the role before redirecting. Pointing at /hub
+  // instead — which these did — dropped an owner or a platform admin onto
+  // the trainee hub, a screen with nothing on it for them.
+  const productHref = user ? "/go" : "/signin"
   const [menuOpen, setMenuOpen] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [sent, setSent] = useState(false)
@@ -266,6 +280,7 @@ export default function App() {
           <Logo />
           <nav className="desktop-nav" aria-label="Primary navigation">
             <Link to="/our-team" className="nav-page-link">Team</Link>
+            <Link to={productHref} className="nav-page-link">Product</Link>
             {navItems.map(([label, href]) => (
               <a href={`#${href}`} key={href}>
                 {label}
@@ -289,6 +304,9 @@ export default function App() {
           <nav className="mobile-nav" aria-label="Mobile navigation">
             <Link to="/our-team" onClick={() => setMenuOpen(false)}>
               Team
+            </Link>
+            <Link to={productHref} onClick={() => setMenuOpen(false)}>
+              Product
             </Link>
             {navItems.map(([label, href]) => (
               <a
@@ -343,14 +361,14 @@ export default function App() {
             attempt against the technique it can actually see.
           </p>
           <div className="hero-actions">
-            {/* Goes into the product, never straight into the engine. A
-                signed-in trainee lands on their hub; everyone else signs in
-                first. Linking to /app/home here was what let someone reach
-                the CPR screen without an organisation, an entitlement or a
-                verified email. */}
+            {/* Goes into the product, never straight into the engine.
+                Linking to /app/home here was what let someone reach the CPR
+                screen without an organisation, an entitlement or a verified
+                email — the gate lives behind sign-in, so the door has to be
+                sign-in. */}
             <Link
               className="button button--light"
-              to={user ? "/hub" : "/signin"}
+              to={productHref}
               onMouseEnter={warmModel}
               onFocus={warmModel}
               onTouchStart={warmModel}
@@ -817,11 +835,14 @@ export default function App() {
         <div className="footer-links">
           <span>© 2026 Novice · Rwanda, Africa</span>
           <div>
-            {navItems.slice(0, 3).map(([label, href]) => (
-              <a href={`#${href}`} key={href}>
-                {label}
-              </a>
-            ))}
+            <Link to={productHref}>Product</Link>
+            {navItems
+              .filter(([, href]) => href !== "contact")
+              .map(([label, href]) => (
+                <a href={`#${href}`} key={href}>
+                  {label}
+                </a>
+              ))}
             <button type="button" onClick={() => setPrivacyOpen(true)}>
               Privacy
             </button>

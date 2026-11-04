@@ -204,6 +204,34 @@ for (const [w, h, name] of [[390, 844, "phone"], [768, 1024, "tablet"], [1440, 9
   })
 }
 
+await test("Product is the door into the product, not a scroll", async () => {
+  // Signed out, Product has to reach sign-in — which is also where you
+  // register. It used to be an anchor to the #product section, so the only
+  // way in was the hero button or guessing the URL.
+  await viewport(1440, 900)
+  await go("/")
+  const href = await ev(`(()=>{
+    const a = Array.from(document.querySelectorAll('.desktop-nav a'))
+      .find(el => el.textContent.trim() === 'Product')
+    return a ? new URL(a.href).pathname : 'ABSENT'
+  })()`)
+  must(href === "/signin", `nav Product points at ${href}`)
+})
+
+await test("Product actually lands on sign-in when clicked", async () => {
+  // The href being right is not the same as the click working: these are
+  // react-router <Link>s inside a header that also handles scroll.
+  await go("/")
+  await ev(`Array.from(document.querySelectorAll('.desktop-nav a'))
+    .find(el => el.textContent.trim() === 'Product').click()`)
+  await sleep(900)
+  must((await ev("location.pathname")) === "/signin",
+    `landed on ${await ev("location.pathname")}`)
+  const body = await text()
+  must(/sign in|create|register|continue/i.test(body),
+    "sign-in page has no way to sign in or register")
+})
+
 await test("every image on the landing page actually decodes", async () => {
   // A 200 with Content-Type: image/png is not proof of an image.
   //
