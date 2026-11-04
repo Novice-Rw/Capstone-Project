@@ -204,6 +204,46 @@ for (const [w, h, name] of [[390, 844, "phone"], [768, 1024, "tablet"], [1440, 9
   })
 }
 
+await test("every image on the landing page actually decodes", async () => {
+  // A 200 with Content-Type: image/png is not proof of an image.
+  //
+  // website/.gitattributes had these files in Git LFS, and Vercel's Git
+  // integration clones without fetching LFS objects — so the build copied
+  // 130-byte pointer files into dist/ and the CDN served them as images.
+  // Every request was a 200 with the right type and the right-looking URL;
+  // browsers decoded nothing, reported naturalWidth 0, and the layout
+  // collapsed around zero-sized elements. Checking status codes found
+  // nothing, which is why this asserts the decoded dimensions instead.
+  await viewport(1440, 900)
+  await go("/")
+  // The audience photos are below the fold and lazy; scroll before asking.
+  await ev("window.scrollTo(0, document.body.scrollHeight)")
+  await sleep(1500)
+  const broken = await ev(`(async () => {
+    const imgs = Array.from(document.images)
+    await Promise.all(imgs.map(i => i.complete ? null : i.decode().catch(() => null)))
+    return JSON.stringify(imgs
+      .filter(i => i.naturalWidth === 0 || i.naturalHeight === 0)
+      .map(i => (i.currentSrc || i.src).replace(location.origin, "")))
+  })()`)
+  must(broken === "[]", `images served but not decodable: ${broken}`)
+  must((await ev("document.images.length")) > 0, "no images on the page at all")
+})
+
+await test("the brand mark is a real image, not an LFS pointer", async () => {
+  // The nav logo is a CSS mask, so it has no <img> to inspect and a broken
+  // one shows as nothing at all rather than a broken-image icon.
+  await go("/")
+  const kind = await ev(`(async () => {
+    const r = await fetch("/assets/novice-mark.png")
+    const head = new Uint8Array(await r.clone().arrayBuffer()).slice(0, 8)
+    const text = await r.text()
+    if (text.startsWith("version https://git-lfs")) return "LFS POINTER"
+    return head[0] === 0x89 && head[1] === 0x50 ? "png" : "unknown: " + text.slice(0, 40)
+  })()`)
+  must(kind === "png", `/assets/novice-mark.png is ${kind}`)
+})
+
 await test("no uncaught page exceptions anywhere", async () => {
   must(exceptions.length === 0, exceptions.slice(0, 2).join(" | "))
 })
