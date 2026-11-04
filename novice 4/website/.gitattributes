@@ -23,3 +23,14 @@
 # Before adding an LFS rule here again: anything the site serves has to exist
 # as real bytes in whatever clone builds it. Something genuinely large enough
 # to want LFS does not belong in public/.
+
+# Mark the media under public/ binary explicitly. Git's own content sniffing
+# already spares files with NUL bytes from newline conversion, so this is
+# belt-and-braces — but the whole reason this file reads the way it does is
+# that an invisible default mangled what the site serves, so the types we
+# actually ship are named rather than inferred.
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.ico   binary
+*.webp  binary
