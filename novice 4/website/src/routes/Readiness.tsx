@@ -58,6 +58,27 @@ type Action = {
   status: "open" | "in_progress" | "done"
 }
 
+type GuestPractice = {
+  score: number | null
+  passed: boolean | null
+  total_compressions: number | null
+  mean_bpm: number | null
+  duration_seconds: number | null
+  ended_at: string
+}
+
+/** The camera app's per-device id (Flutter shared_preferences on web). */
+function cameraDeviceId(): string | null {
+  try {
+    const raw = localStorage.getItem("flutter.novice_device_id_v1")
+    if (!raw) return null
+    const v = raw.startsWith('"') ? (JSON.parse(raw) as string) : raw
+    return /^dev_[0-9a-f]{32}$/.test(v) ? v : null
+  } catch {
+    return null
+  }
+}
+
 const FACTOR_NAMES: Record<string, string> = {
   coverage: "Trained-responder coverage",
   lapsing: "Certifications lapsing",
@@ -84,6 +105,7 @@ export default function Readiness() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [focus, setFocus] = useState<string | null>(null)
+  const [practice, setPractice] = useState<GuestPractice | null>(null)
 
   const load = useCallback(async () => {
     if (!org) return
@@ -101,8 +123,18 @@ export default function Readiness() {
   }, [org?.id])
 
   useEffect(() => {
-    void load()
-  }, [load])
+    if (!org) return
+    ;(async () => {
+      // A guest's own CPR session, uploaded by the camera app under this
+      // device's id, is counted in their sandbox before the alerts load.
+      if (org.is_demo) {
+        const { data } = await supabase.rpc("app_claim_guest_sessions", { p_device: cameraDeviceId() })
+        const res = data as { latest?: GuestPractice | null } | null
+        if (res?.latest) setPractice(res.latest)
+      }
+      await load()
+    })()
+  }, [load, org?.id, org?.is_demo])
 
   async function recompute() {
     if (!org) return
@@ -157,10 +189,34 @@ export default function Readiness() {
     <AppShell>
       {org.is_demo && (
         <div className="panel panel--info rd-demo-banner">
-          <strong>Sample workspace.</strong> Every site, person and score here is sample data created for
-          you alone, so you can explore without an invitation. Travel times are illustrative estimates. It is
-          deleted after two days. <a href="/app/consent?course=cpr">Try a CPR practice session</a> to see the
-          camera coaching that produces the competence data.
+          <p>
+            <strong>Sample workspace.</strong> Every site, person and score here is sample data created
+            for you alone, so you can explore without an invitation. Travel times are illustrative
+            estimates. It is deleted after two days.
+          </p>
+          <p>
+            <strong>Try it yourself:</strong> you are rostered on the <em>night shift at Nyagatare dairy
+            collection</em>, the site with no trained responder. Run a CPR practice session (camera on,
+            a cushion works as a manikin), then come back here. Your session is scored, and a pass
+            counts you as a trained responder, so you can watch that alert drop.
+          </p>
+          <div className="rd-demo-actions">
+            <a className="button button--small" href="/app/consent?course=cpr">
+              Start CPR practice
+            </a>
+            <span className="ap-muted">Works in Chrome, Edge or Safari with a camera. About 2 minutes.</span>
+          </div>
+          {practice && (
+            <p className="rd-practice" role="status">
+              <strong>Your latest session:</strong> score {practice.score ?? "—"}/100
+              {practice.total_compressions != null && ` · ${practice.total_compressions} compressions`}
+              {practice.mean_bpm != null && ` · ${Math.round(Number(practice.mean_bpm))} per minute`}
+              {" · "}
+              {practice.passed
+                ? "Passed: you now count as a trained responder on the Nyagatare night shift."
+                : "Not yet a pass (60+ needed): it is recorded as practice. Try again to count as a responder."}
+            </p>
+          )}
         </div>
       )}
 

@@ -1778,3 +1778,7 @@ footer {
 @media (max-width: 640px) { .rd-map { height: 300px; } .rd-owner { align-items: flex-start; text-align: left; } .rd-action { flex-direction: column; align-items: flex-start; } }
 .hero-actions .button--outline { color: #fff; border-color: rgba(255,255,255,0.6); }
 .hero-actions .button--outline:hover { background: rgba(255,255,255,0.12); }
+.rd-demo-banner p { margin: 0 0 0.6rem; }
+.rd-demo-actions { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin: 0.4rem 0; }
+.rd-demo-actions .button { color: #fff; }
+.rd-practice { margin-top: 0.8rem !important; padding: 0.6rem 0.8rem; background: var(--white); border-radius: 10px; }

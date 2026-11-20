@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom"
+import { Link, Navigate } from "react-router-dom"
 import { useEffect, useState } from "react"
 import { supabase, type Course, type TrainingGate, type TrainingSession } from "../lib/supabase"
 import { useAuth } from "../lib/auth"
@@ -88,6 +88,10 @@ export default function TraineeHub() {
     org?.plan === "trial" && org.trial_ends_at
       ? Math.ceil((new Date(org.trial_ends_at).getTime() - Date.now()) / 86_400_000)
       : null
+
+  // A guest reviewer's sandbox is about readiness, and the camera app returns
+  // here after a session; send them to the screen that counts it.
+  if (org?.is_demo) return <Navigate to="/readiness" replace />
 
   return (
     <AppShell>
