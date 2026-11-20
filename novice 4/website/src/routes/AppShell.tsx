@@ -71,7 +71,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               Training
             </NavLink>
           )}
-          {(role === "owner" || role === "trainer") && (
+          {(role === "owner" || role === "trainer") && !activeOrg?.organisation.is_demo && (
             <NavLink to="/team" className={({ isActive }) => (isActive ? "is-active" : "")}>
               Team
             </NavLink>

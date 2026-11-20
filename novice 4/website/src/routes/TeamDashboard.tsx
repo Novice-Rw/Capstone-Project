@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
+import { Navigate } from "react-router-dom"
 import { supabase, type Course, type OrgRole } from "../lib/supabase"
 import { useAuth } from "../lib/auth"
 import AppShell from "./AppShell"
@@ -106,6 +107,10 @@ export default function TeamDashboard() {
   const neverTrained = trainees.filter(
     (m) => !competence.some((c) => c.user_id === m.user_id),
   )
+
+  // Sample workspaces are about readiness; billing, seats and invitations
+  // belong to real customers only.
+  if (org?.is_demo) return <Navigate to="/readiness" replace />
 
   if (!org) {
     return (
