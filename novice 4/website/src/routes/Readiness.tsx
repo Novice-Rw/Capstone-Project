@@ -79,6 +79,34 @@ function cameraDeviceId(): string | null {
   }
 }
 
+type Tag = { text: string; unusual?: boolean }
+
+/** Short reason tags, built only from the factors the database reported. */
+function reasonTags(a: Alert, site: Site | undefined): Tag[] {
+  const tags: Tag[] = []
+  const f = (k: string) => a.factors.find((x) => x.key === k)
+  const on = (k: string) => (f(k)?.points ?? 0) > 0
+  const cov = f("coverage")?.detail.match(/(\d+) of (\d+).*target (\d+)/)
+  if (on("coverage") && cov) tags.push({ text: `${cov[1]}/${cov[2]} trained · need ${cov[3]}` })
+  const lap = f("lapsing")?.detail.match(/(\d+)/)
+  if (on("lapsing") && lap) tags.push({ text: `${lap[1]} lapsing ≤30d` })
+  if (on("response") && site?.facility_minutes != null) tags.push({ text: `${site.facility_minutes} min to care` })
+  if (on("hazards") && site?.hazards.length) tags.push({ text: site.hazards.join(", ") })
+  if (on("rural")) tags.push({ text: "rural" })
+  const tech = f("technique")?.detail.match(/(\d+)%.*?(\d+)%/)
+  if (on("technique") && tech) tags.push({ text: `recoil errors ${tech[1]}% vs ${tech[2]}%`, unusual: true })
+  const prac = f("practice")?.detail.match(/(\d+) practice.*?vs (\d+)/)
+  if (on("practice") && prac) tags.push({ text: `practice ${prac[2]} → ${prac[1]}`, unusual: true })
+  return tags
+}
+
+/** One-line fix from what_would_help. */
+function fixLine(a: Alert): string | null {
+  const m = a.what_would_help?.match(/Getting (\d+) more .*?\((\d+) → about (\d+)\/100\)/)
+  if (m) return `Fix: train ${m[1]} more → ${m[2]} to ${m[3]}`
+  return a.what_would_help ? `Fix: ${a.what_would_help}` : null
+}
+
 const FACTOR_NAMES: Record<string, string> = {
   coverage: "Trained-responder coverage",
   lapsing: "Certifications lapsing",
@@ -190,21 +218,14 @@ export default function Readiness() {
       {org.is_demo && (
         <div className="panel panel--info rd-demo-banner">
           <p>
-            <strong>Sample workspace.</strong> Every site, person and score here is sample data created
-            for you alone, so you can explore without an invitation. Travel times are illustrative
-            estimates. It is deleted after two days.
-          </p>
-          <p>
-            <strong>Try it yourself:</strong> you are rostered on the <em>night shift at Nyagatare dairy
-            collection</em>, the site with no trained responder. Run a CPR practice session (camera on,
-            a cushion works as a manikin), then come back here. Your session is scored, and a pass
-            counts you as a trained responder, so you can watch that alert drop.
+            <strong>Sample workspace</strong> with demo data, just for you. You are on the{" "}
+            <strong>Nyagatare night shift</strong>: pass a CPR session and watch its alert drop.
           </p>
           <div className="rd-demo-actions">
             <a className="button button--small" href="/app/consent?course=cpr">
               Start CPR practice
             </a>
-            <span className="ap-muted">Works in Chrome, Edge or Safari with a camera. About 2 minutes.</span>
+            <span className="ap-muted">2 min · camera on · a cushion works</span>
           </div>
           {practice && (
             <p className="rd-practice" role="status">
@@ -213,8 +234,8 @@ export default function Readiness() {
               {practice.mean_bpm != null && ` · ${Math.round(Number(practice.mean_bpm))} per minute`}
               {" · "}
               {practice.passed
-                ? "Passed: you now count as a trained responder on the Nyagatare night shift."
-                : "Not yet a pass (60+ needed): it is recorded as practice. Try again to count as a responder."}
+                ? "Passed: you now count as a trained responder."
+                : "Not a pass yet (60+ needed). Try again."}
             </p>
           )}
         </div>
@@ -227,9 +248,7 @@ export default function Readiness() {
             Where help would <em>not come.</em>
           </h1>
           <p className="ap-lede">
-            Novice combines who can perform CPR (from scored practice), workplace data (sites, shifts,
-            hazards) and the health and environmental context around each site (distance to care,
-            rurality) to flag where an emergency would find nobody ready, and explains every alert.
+            Trained responders, shifts and hazards, and distance to care, combined into explained alerts.
           </p>
         </div>
         <div className="ap-actions">
@@ -278,101 +297,76 @@ export default function Readiness() {
                 className={`rd-alert rd-alert--${a.level}${focus === a.site_id ? " is-focus" : ""}`}
               >
                 <header className="rd-alert__head">
-                  <div>
-                    <span className={`rd-level rd-level--${a.level}`}>{a.level} · {a.score}/100</span>
-                    <h3>
-                      {site?.name ?? "Site"} · {a.shift} shift
-                    </h3>
-                    <p className="ap-muted">
-                      {site?.district} · {head} people on shift
-                      {head < SMALL_GROUP && " · small group: counts only, no individual data shown"}
-                    </p>
+                  <div className="rd-alert__title">
+                    <span className={`rd-level rd-level--${a.level}`}>{a.level} {a.score}</span>
+                    <h3>{site?.name ?? "Site"} · {a.shift}</h3>
                   </div>
                   <div className="rd-owner">
-                    <span>Responsible for follow-up</span>
-                    <strong>{a.owner_label ?? "Organisation owner"}</strong>
-                    {a.status === "open" ? (
-                      <button className="text-button" onClick={() => acknowledge(a.id)}>
-                        Acknowledge
-                      </button>
-                    ) : (
-                      <span className="pill">Acknowledged</span>
-                    )}
+                    <span>Owner</span> <strong>{a.owner_label ?? "Organisation owner"}</strong>
                   </div>
                 </header>
 
-                <p className="rd-why">
-                  <strong>Why this alert was raised: </strong>
-                  {a.explanation}
-                </p>
+                <ul className="rd-tags" aria-label="Why this alert was raised">
+                  {reasonTags(a, site).map((t) => (
+                    <li key={t.text} className={t.unusual ? "rd-tag rd-tag--unusual" : "rd-tag"}>
+                      {t.unusual && <span aria-hidden="true">⚑ </span>}{t.text}
+                    </li>
+                  ))}
+                  {head < SMALL_GROUP && <li className="rd-tag">small group: counts only</li>}
+                </ul>
 
-                {a.anomalies?.length > 0 && (
-                  <ul className="rd-anoms">
-                    {a.anomalies.map((x, i) => (
-                      <li key={i}>
-                        <span className="pill pill--warn">Unusual pattern</span> {x.detail}
-                      </li>
+                {fixLine(a) && <p className="rd-help">{fixLine(a)}</p>}
+
+                <div className="rd-more">
+                  <details>
+                    <summary>Why ({a.factors.filter((f) => f.points > 0).length} factors)</summary>
+                    <p className="rd-why">{a.explanation}</p>
+                    {a.anomalies?.map((x, i) => (
+                      <p key={i} className="rd-why"><strong>Unusual pattern:</strong> {x.detail}</p>
                     ))}
-                  </ul>
-                )}
-
-                <details className="rd-factors">
-                  <summary>How the score was calculated</summary>
-                  <table className="ap-table">
-                    <thead>
-                      <tr><th>Factor</th><th>Points</th><th>Evidence</th></tr>
-                    </thead>
-                    <tbody>
-                      {a.factors.map((f) => (
-                        <tr key={f.key}>
-                          <td>{FACTOR_NAMES[f.key] ?? f.key}</td>
-                          <td>
-                            <span className="rd-bar" aria-hidden="true">
-                              <span style={{ width: `${(100 * f.points) / f.max}%` }} />
-                            </span>
-                            {f.points}/{f.max}
-                          </td>
-                          <td className="ap-muted">{f.detail}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  {site?.context_source && <p className="ap-muted">Context source: {site.context_source}</p>}
-                </details>
-
-                {a.what_would_help && (
-                  <p className="rd-help">
-                    <strong>What would lower it: </strong>
-                    {a.what_would_help}
-                  </p>
-                )}
-
-                {mine.length > 0 && (
-                  <div className="rd-plan">
-                    <h4>Prevention action plan</h4>
-                    <ul>
-                      {mine.map((x) => (
-                        <ActionRow key={x.id} action={x} onStatus={setActionStatus} />
-                      ))}
-                    </ul>
-                  </div>
-                )}
+                    <table className="ap-table rd-score">
+                      <tbody>
+                        {a.factors.map((f) => (
+                          <tr key={f.key}>
+                            <td>{FACTOR_NAMES[f.key] ?? f.key}</td>
+                            <td>
+                              <span className="rd-bar" aria-hidden="true">
+                                <span style={{ width: `${(100 * f.points) / f.max}%` }} />
+                              </span>
+                              {f.points}/{f.max}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {site?.context_source && <p className="ap-muted">Source: {site.context_source}</p>}
+                  </details>
+                  {mine.length > 0 && (
+                    <details>
+                      <summary>Plan ({mine.filter((x) => x.status !== "done").length} open)</summary>
+                      <ul className="rd-plan">
+                        {mine.map((x) => (
+                          <ActionRow key={x.id} action={x} onStatus={setActionStatus} />
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                  {a.status === "open" ? (
+                    <button className="text-button rd-ack" onClick={() => acknowledge(a.id)}>Acknowledge</button>
+                  ) : (
+                    <span className="pill">Acknowledged</span>
+                  )}
+                </div>
               </article>
             )
           })}
         </div>
       </section>
 
-      <section className="ap-section">
-        <h2 className="ap-h2">How Novice protects privacy</h2>
-        <ul className="rd-privacy">
-          <li>Camera video never leaves the trainee's device; only body-landmark coordinates are scored.</li>
-          <li>Alerts are built from shift-level counts. No alert names or ranks an individual trainee.</li>
-          <li>Groups smaller than {SMALL_GROUP} people are flagged so the screen shows counts only.</li>
-          <li>Only an organisation's owners and trainers can see its readiness; row-level security enforces this in the database.</li>
-          <li>Every alert has one named person responsible for follow-up, and every action has an owner and a due date.</li>
-        </ul>
-      </section>
+      <p className="rd-privacy">
+        <strong>Privacy:</strong> video never leaves the device · alerts use shift counts, never
+        individuals · groups under {SMALL_GROUP} show counts only · staff-only, enforced in the database
+      </p>
 
       {isOwner && <AddSite orgId={org.id} onDone={recompute} />}
     </AppShell>
@@ -395,7 +389,7 @@ function ActionRow({ action, onStatus }: { action: Action; onStatus: (id: string
       <div>
         <strong>{action.title}</strong>
         <span className="ap-muted">
-          {" "}· Owner: {action.owner_label} · Due {new Date(action.due_date).toLocaleDateString()}
+          {" "}· {action.owner_label} · due {new Date(action.due_date).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
           {late && <span className="pill pill--warn"> Overdue</span>}
         </span>
       </div>
@@ -515,8 +509,8 @@ function AddSite({ orgId, onDone }: { orgId: string; onDone: () => void }) {
   }
 
   return (
-    <section className="ap-section">
-      <h2 className="ap-h2">Add a site</h2>
+    <details className="ap-section rd-add">
+      <summary className="ap-h2">Add a site</summary>
       <form className="rd-form" onSubmit={submit}>
         <label>Site name<input name="name" required maxLength={120} /></label>
         <label>District<input name="district" required /></label>
@@ -537,6 +531,6 @@ function AddSite({ orgId, onDone }: { orgId: string; onDone: () => void }) {
         <button className="button button--small" type="submit">Add site</button>
         {msg && <p className="ap-muted" role="status">{msg}</p>}
       </form>
-    </section>
+    </details>
   )
 }
