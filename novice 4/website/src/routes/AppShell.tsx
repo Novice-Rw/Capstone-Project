@@ -23,7 +23,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   // organisation's name in the bar there says the console is scoped to it,
   // which is the opposite of what it does. The chip belongs only on the
   // screens that really are about one organisation.
-  const orgScoped = pathname.startsWith("/hub") || pathname.startsWith("/team")
+  const orgScoped = pathname.startsWith("/hub") || pathname.startsWith("/team") || pathname.startsWith("/readiness")
 
   return (
     <div className="app-shell">
@@ -76,6 +76,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
               Team
             </NavLink>
           )}
+          {(role === "owner" || role === "trainer") && (
+            <NavLink to="/readiness" className={({ isActive }) => (isActive ? "is-active" : "")}>
+              Readiness
+            </NavLink>
+          )}
           {isPlatformAdmin && (
             <NavLink to="/admin" className={({ isActive }) => (isActive ? "is-active" : "")}>
               Admin
@@ -84,7 +89,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </nav>
 
         <div className="app-bar__end">
-          <span className="app-user">{user?.email}</span>
+          <span className="app-user">{user?.email ?? (user?.is_anonymous ? "Guest reviewer" : "")}</span>
           <button className="text-button" onClick={signOut}>
             Sign out
           </button>

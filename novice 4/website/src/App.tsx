@@ -376,6 +376,15 @@ export default function App() {
             >
               Try Novice <Icon name="arrow" />
             </Link>
+            {/* Reviewers and curious employers: a private sample organisation,
+                no sign-up, no invitation. */}
+            <Link
+              className="button button--outline"
+              to="/try"
+              onClick={() => track("try_demo_click")}
+            >
+              Explore the readiness dashboard
+            </Link>
             <button className="text-button" onClick={toggleDemo}>
               <span className={playing ? "play-icon is-playing" : "play-icon"}>
                 {playing ? "Ⅱ" : "▶"}

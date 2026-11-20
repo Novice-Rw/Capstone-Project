@@ -54,6 +54,8 @@ export type Organisation = {
   plan: "trial" | "starter" | "pro" | "enterprise"
   trial_ends_at: string | null
   seats: number | null
+  /** A reviewer sandbox filled with sample data; see app_start_demo(). */
+  is_demo?: boolean
 }
 
 export type Course = {

@@ -1732,3 +1732,49 @@ footer {
   .invoice-build { grid-template-columns: 1fr 1fr; }
   .invoice-build__total, .invoice-build .button { grid-column: 1 / -1; }
 }
+
+/* ── Readiness risk ─────────────────────────────────────────────────────── */
+.rd-demo-banner { margin-bottom: 1.5rem; line-height: 1.5; }
+.rd-demo-banner a { color: var(--green-dark); font-weight: 700; }
+.rd-map-wrap { position: relative; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--white); }
+.rd-map { height: 420px; width: 100%; }
+.rd-legend { position: absolute; right: 12px; bottom: 12px; z-index: 500; display: flex; gap: 12px;
+  background: rgba(255,255,255,0.92); padding: 6px 10px; border-radius: 999px; font-size: 0.78rem; text-transform: capitalize; }
+.rd-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+.rd-alerts { display: grid; gap: 1rem; }
+.rd-alert { background: var(--white); border: 1px solid var(--line); border-left: 6px solid #3f8f3a;
+  border-radius: 14px; padding: 1.25rem 1.4rem; scroll-margin-top: 90px; }
+.rd-alert--high { border-left-color: #c2410c; }
+.rd-alert--medium { border-left-color: #ca8a04; }
+.rd-alert.is-focus { box-shadow: 0 0 0 3px rgba(63,165,53,0.35); }
+.rd-alert__head { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.rd-alert__head h3 { margin: 0.35rem 0 0.15rem; font-size: 1.15rem; }
+.rd-level { display: inline-block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; padding: 3px 9px; border-radius: 999px; color: #fff; background: #3f8f3a; }
+.rd-level--high { background: #c2410c; }
+.rd-level--medium { background: #ca8a04; }
+.rd-owner { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 0.85rem; text-align: right; }
+.rd-owner > span:first-child { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; color: #6b6964; }
+.rd-why, .rd-help { margin: 0.9rem 0 0; line-height: 1.55; }
+.rd-help { color: var(--green-dark); }
+.rd-anoms { list-style: none; padding: 0; margin: 0.8rem 0 0; display: grid; gap: 0.4rem; font-size: 0.92rem; }
+.rd-factors { margin-top: 0.9rem; }
+.rd-factors summary { cursor: pointer; font-weight: 700; font-size: 0.9rem; }
+.rd-factors table { margin-top: 0.6rem; }
+.rd-bar { display: inline-block; width: 60px; height: 6px; background: #ebe8e1; border-radius: 3px; margin-right: 8px; vertical-align: middle; overflow: hidden; }
+.rd-bar span { display: block; height: 100%; background: #c2410c; }
+.rd-plan { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: 0.8rem; }
+.rd-plan h4 { margin: 0 0 0.5rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.rd-plan ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
+.rd-action { display: flex; justify-content: space-between; align-items: center; gap: 1rem; font-size: 0.92rem; }
+.rd-action.is-done strong { text-decoration: line-through; color: #6b6964; }
+.rd-action select { border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; background: var(--paper); }
+.rd-privacy { line-height: 1.7; padding-left: 1.2rem; }
+.rd-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.8rem 1rem; align-items: end; }
+.rd-form label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; font-weight: 700; }
+.rd-form input:not([type="checkbox"]) { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--white); font-weight: 400; }
+.rd-form fieldset { grid-column: 1 / -1; border: 1px solid var(--line); border-radius: 10px; display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; }
+.rd-check { flex-direction: row !important; align-items: center; font-weight: 400 !important; text-transform: capitalize; }
+@media (max-width: 640px) { .rd-map { height: 300px; } .rd-owner { align-items: flex-start; text-align: left; } .rd-action { flex-direction: column; align-items: flex-start; } }
+.hero-actions .button--outline { color: #fff; border-color: rgba(255,255,255,0.6); }
+.hero-actions .button--outline:hover { background: rgba(255,255,255,0.12); }

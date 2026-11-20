@@ -12,6 +12,8 @@ import AdminConsole from "./routes/AdminConsole"
 import RoleLanding from "./routes/RoleLanding"
 import TeamPage from "./routes/TeamPage"
 import StartOrganisation from "./routes/StartOrganisation"
+import Readiness from "./routes/Readiness"
+import DemoWorkspace from "./routes/DemoWorkspace"
 import "./index.css"
 
 /**
@@ -32,6 +34,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
           <Route path="/signin" element={<SignIn />} />
           <Route path="/signup" element={<SignIn initialMode="signup" />} />
           <Route path="/accept" element={<AcceptInvite />} />
+          {/* Reviewer access: an anonymous session with its own sample organisation. */}
+          <Route path="/try" element={<DemoWorkspace />} />
+          <Route path="/readiness" element={<RequireAuth><Readiness /></RequireAuth>} />
           <Route
             path="/hub"
             element={
