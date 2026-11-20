@@ -24,7 +24,13 @@ export default function DemoWorkspace() {
     started.current = true
     ;(async () => {
       try {
-        if (!user) {
+        // The sandbox always runs as a fresh guest. A real account that is
+        // signed in on this browser is signed out first, so a reviewer can
+        // never land in a founder's, an admin's or a customer's workspace.
+        if (user && !user.is_anonymous) {
+          await supabase.auth.signOut()
+        }
+        if (!user || !user.is_anonymous) {
           const { error } = await supabase.auth.signInAnonymously()
           if (error) throw error
         }
