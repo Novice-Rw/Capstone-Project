@@ -1803,3 +1803,4 @@ footer {
 .rd-privacy { font-size: 0.82rem; color: #4a4844; margin: 1.5rem 0 0; line-height: 1.5; padding: 0; }
 .rd-add summary { cursor: pointer; }
 .rd-add .rd-form { margin-top: 0.8rem; }
+.rd-demo-banner p strong, .rd-demo-banner p em { display: inline; margin: 0; }
