@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom"
 import { useEffect, useState } from "react"
 import { supabase, type Course, type TrainingGate, type TrainingSession } from "../lib/supabase"
 import { useAuth } from "../lib/auth"
@@ -104,6 +105,11 @@ export default function TraineeHub() {
           Novice training is released by an organisation — an employer, a
           training provider or a school. Ask yours to invite you, using the
           address <strong>{user?.email}</strong>.
+          <br />
+          Just exploring?{" "}
+          <Link to="/try">Open a sample organisation</Link> to see readiness
+          alerts, the risk map and the action planner, or{" "}
+          <a href="/app/consent?course=cpr">try a CPR practice session</a>.
         </Panel>
       )}
 

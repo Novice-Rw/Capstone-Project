@@ -438,7 +438,7 @@ begin
   -- not measured values; the source column says so.
   for r in
     select * from (values
-      ('Nyabugogo moto depot',      'Nyarugenge', -1.9396, 30.0446, array['road','crowd'], 40, 25, 'CHUK (Kigali University Teaching Hospital)', 15, false, 'Kayitesi A. (depot supervisor)'),
+      ('Nyabugogo moto depot',      'Nyarugenge', -1.9396, 30.0446, array['road','crowd'], 40, 25, 'CHUK (Kigali University Teaching Hospital)', 20, false, 'Kayitesi A. (depot supervisor)'),
       ('Rubavu lakeside landing',   'Rubavu',     -1.6895, 29.2560, array['water'],        18, 12, 'Gisenyi District Hospital',                 25, false, 'Habimana J. (landing manager)'),
       ('Nyagatare dairy collection','Nyagatare',  -1.2958, 30.3270, array['machinery','road'], 22, 9, 'Nyagatare District Hospital',           55, true,  null),
       ('Huye market stalls',        'Huye',       -2.5967, 29.7394, array['crowd'],        30, 0,  'CHUB (Butare University Teaching Hospital)', 12, false, 'Uwase M. (market committee)')
@@ -457,7 +457,7 @@ begin
         case
           when r.name like 'Nyabugogo%' and i <= 2 then now() - interval '75 days'   -- lapsing soon
           when r.name like 'Nyabugogo%' and i = 3  then now() - interval '20 days'
-          when r.name like 'Rubavu%'   and i <= 2 then now() - interval '10 days'
+          when r.name like 'Rubavu%'   and i = 1  then now() - interval '10 days'
           when r.name like 'Nyagatare%' and i = 1  then now() - interval '120 days'  -- already lapsed
           when r.name like 'Huye%'     and i <= 3 then now() - interval '30 days'
           else null end,
