@@ -161,7 +161,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
               '9. Open-source licence',
               'Novice is free software distributed under the GNU General '
                   'Public License v3.0. Source code is available at '
-                  'github.com/Gatwaza/Capstone-Project. The licence governs '
+                  'github.com/Novice-Rw/Capstone-Project. The licence governs '
                   'use and redistribution of the code, separately from how '
                   'your data is handled, which is covered by this policy.',
             ),

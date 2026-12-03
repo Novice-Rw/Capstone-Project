@@ -163,7 +163,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
             child: Text(
               'Novice is free software distributed under the GNU GPL v3. '
-              'Source code available at github.com/Gatwaza/Capstone-Project.',
+              'Source code available at github.com/Novice-Rw/Capstone-Project.',
               style: Theme.of(context)
                   .textTheme
                   .bodyMedium
